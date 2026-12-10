@@ -8,6 +8,14 @@ from datetime import date
 from typing import Any
 
 
+@dataclass(slots=True)
+class PendingEntry:
+    """Tracks an arrived seq waiting for or undergoing turn execution."""
+
+    raw_payload: dict[str, Any]
+    future: asyncio.Future[tuple[int, dict[str, Any]]]
+
+
 @dataclass
 class SessionState:
     """Isolated state for a single simulated night (session_id)."""
@@ -16,10 +24,11 @@ class SessionState:
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     condition: asyncio.Condition | None = None
     next_expected_seq: int = 1
-    outcomes: dict[int, tuple[int, dict[str, Any], dict[str, Any]]] = field(default_factory=dict)
-    pending: dict[int, dict[str, Any]] = field(default_factory=dict)
+    outcomes: dict[int, tuple[dict[str, Any], int, dict[str, Any]]] = field(default_factory=dict)
+    pending: dict[int, PendingEntry] = field(default_factory=dict)
     in_processing: set[int] = field(default_factory=set)
     skipped_seqs: set[int] = field(default_factory=set)
+    gap_started_at: dict[int, float] = field(default_factory=dict)
     accounts: dict[str, int] = field(default_factory=dict)
     account_customers: dict[str, str] = field(default_factory=dict)
     frozen_accounts: set[str] = field(default_factory=set)

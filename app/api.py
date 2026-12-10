@@ -14,7 +14,7 @@ from app.validation import ValidationError, parse_raw_body
 
 store = InMemoryStore()
 compiler = RuleCompiler()
-sequencer = Sequencer(store)
+sequencer = Sequencer(store, compiler=compiler)
 
 app = FastAPI(
     title="Night Watch",
@@ -53,7 +53,7 @@ async def health() -> JSONResponse:
 
 @app.post("/decide")
 async def decide(request: Request) -> JSONResponse:
-    """Synchronous event decision endpoint (stub in Phase 1)."""
+    """Synchronous event decision endpoint."""
     raw_bytes = await request.body()
     raw_payload = parse_raw_body(raw_bytes)
     status_code, body = await sequencer.dispatch(raw_payload)
