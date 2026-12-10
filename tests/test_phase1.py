@@ -42,11 +42,33 @@ async def test_c2_only_health_and_decide_routes_exposed() -> None:
     assert paths == {"/health", "/decide"}
 
 
+def _sample_session_start(session_id: str = "S-test") -> dict:
+    return {
+        "session_id": session_id,
+        "seq": 1,
+        "type": "SESSION_START",
+        "ts": "2026-12-10T22:00:00+06:00",
+        "received_at": "2026-12-10T22:00:01+06:00",
+        "config": {
+            "night_start": "2026-12-10T22:00:00+06:00",
+            "night_end": "2026-12-11T04:00:00+06:00",
+            "hold_capacity_per_hour": 5,
+            "gap_timeout_ms": 1500,
+            "accounts": [{"account_id": "A-1", "customer_id": "C-1", "balance": 10000}],
+            "rules": {
+                "version": "R-1",
+                "default": {"decision": "APPROVE", "reason": "NONE"},
+                "rules": [],
+            },
+        },
+    }
+
+
 @pytest.mark.asyncio
 async def test_c5_decide_stub_fast_and_no_default_422() -> None:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
-        ok_resp = await client.post("/decide", json={"session_id": "S-test", "seq": 1})
+        ok_resp = await client.post("/decide", json=_sample_session_start("S-test"))
         bad_resp = await client.post("/decide", content=b"not-json")
     assert ok_resp.status_code == 200
     assert ok_resp.json()["decision"] == "ACK"
@@ -59,7 +81,7 @@ async def test_c6_burst_30_parallel_requests() -> None:
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         tasks = [
-            client.post("/decide", json={"session_id": f"S-{i % 5}", "seq": i + 1})
+            client.post("/decide", json=_sample_session_start(f"S-burst-{i}"))
             for i in range(30)
         ]
         responses = await asyncio.gather(*tasks)
