@@ -164,15 +164,23 @@ def _validate_condition(cond: Any, depth: int = 0) -> None:
         op = cond["op"]
         if not isinstance(fact, str) or not fact or op not in VALID_OPS:
             raise CompilationError(f"Invalid leaf fact/op: {fact}, {op}")
-        val = cond.get("value")
-        if op in ("gt", "gte", "lt", "lte") and type(val) is not int:
-            raise CompilationError(f"Numeric op {op} requires int value")
-        if op in ("in", "not_in", "contains_any") and not isinstance(val, list):
-            raise CompilationError(f"List op {op} requires list value")
-        if op == "contains_any" and not all(isinstance(x, str) for x in val):
-            raise CompilationError("contains_any requires list of strings")
+        # Value types are NOT enforced here. The desk may deliberately compare against a
+        # differently-typed value ("more than the string \"7000\""); Rule Language §1.4 says
+        # such a leaf is simply false at runtime, which engine.eval_leaf already does.
+        # Rejecting it would 422 the whole ruleset instead.
+        if "value" in cond:
+            cond["value"] = _normalize_numbers(cond["value"])
     else:
         raise CompilationError("Unknown condition form")
+
+
+def _normalize_numbers(val: Any) -> Any:
+    """Every ruleset number is whole (§1.4): turn LLM-emitted 50000.0 into 50000."""
+    if type(val) is float and val.is_integer():
+        return int(val)
+    if isinstance(val, list):
+        return [_normalize_numbers(v) for v in val]
+    return val
 
 
 def validate_compiled_ast(raw_ast: Any) -> dict[str, Any]:
@@ -225,10 +233,12 @@ class RuleCompiler:
         self,
         cache: dict[str, dict[str, Any]] | None = None,
         timeout_s: float = 3.2,
+        total_budget_s: float = 5.8,
     ) -> None:
         self._cache = cache if cache is not None else {}
         self._inflight: dict[str, asyncio.Task[dict[str, Any]]] = {}
         self.timeout_s = timeout_s
+        self.total_budget_s = total_budget_s
 
     @property
     def api_key(self) -> str:
@@ -250,10 +260,8 @@ class RuleCompiler:
         model = model.strip().removeprefix("models/")
         if not api_key or not model:
             raise CompilationError("Missing Gemini API key or model")
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model}:generateContent?key={api_key}"
-        )
+        # Key goes in a header, never the URL, so it cannot leak into proxy/access logs.
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
             "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": rule_text}]}],
@@ -263,13 +271,15 @@ class RuleCompiler:
             },
         }
         async with httpx.AsyncClient(timeout=self.timeout_s) as client:
-            resp = await client.post(url, json=payload)
+            resp = await client.post(url, json=payload, headers={"x-goog-api-key": api_key})
         if resp.status_code != 200:
             raise CompilationError(f"Gemini HTTP {resp.status_code}")
 
         data = resp.json()
         try:
-            raw_text = data["candidates"][0]["content"]["parts"][0]["text"]
+            parts = data["candidates"][0]["content"]["parts"]
+            # Thinking models may prepend thought parts; keep only the answer text.
+            raw_text = "".join(p.get("text", "") for p in parts if not p.get("thought"))
             parsed = json.loads(_strip_json_fences(raw_text))
         except Exception as exc:  # noqa: BLE001
             raise CompilationError("Invalid JSON from Gemini") from exc
@@ -285,15 +295,22 @@ class RuleCompiler:
         if self.fallback_api_key or self.fallback_model:
             attempts.append((fb_key, fb_model))
 
+        # One wall-clock budget for all attempts: compiling counts toward the 8 s request
+        # limit (Rule Language §1.8), and httpx timeouts are per phase, not per request.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + self.total_budget_s
         last_err: Exception | None = None
         for idx, (key, model) in enumerate(attempts):
+            remaining = deadline - loop.time()
+            if remaining <= 0.3:
+                break
             try:
-                return await self._call_gemini(key, model, rule_text)
-            except Exception as exc:  # noqa: BLE001
+                return await asyncio.wait_for(self._call_gemini(key, model, rule_text), timeout=remaining)
+            except Exception as exc:  # noqa: BLE001  (TimeoutError included)
                 last_err = exc
-                if idx < len(attempts) - 1:
+                if idx < len(attempts) - 1 and deadline - loop.time() > 0.5:
                     await asyncio.sleep(0.15)
-        raise CompilationError(f"Failed after {len(attempts)} attempts: {last_err}")
+        raise CompilationError(f"Failed after {len(attempts)} attempts: {last_err!r}")
 
     async def compile_rule(self, rule: dict[str, Any]) -> dict[str, Any]:
         """Compile one rule dict, using text-hash cache and in-flight coalescing."""
@@ -306,13 +323,16 @@ class RuleCompiler:
             if task is None:
                 task = asyncio.create_task(self._compile_single_text(text))
                 self._inflight[cache_key] = task
-                try:
-                    cached = await task
-                    self._cache[cache_key] = cached
-                finally:
-                    self._inflight.pop(cache_key, None)
-            else:
-                cached = await task
+
+                def _settle(t: asyncio.Task[dict[str, Any]], key: str = cache_key) -> None:
+                    self._inflight.pop(key, None)
+                    if not t.cancelled() and t.exception() is None:
+                        self._cache[key] = t.result()
+
+                task.add_done_callback(_settle)
+            # shield: the task is shared by every request compiling the same text (across
+            # nights too). Cancelling one waiter must never cancel it for the others.
+            cached = await asyncio.shield(task)
 
         ast = copy.deepcopy(cached)
         return {

@@ -1,1109 +1,759 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Night Watch — Real-Time Fraud Rule Engine</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
-      rel="stylesheet"
-    />
-    <style>
-      :root {
-        --bg-0: #050811;
-        --bg-1: #0b1120;
-        --bg-2: #111a2e;
-        --glass: rgba(15, 23, 42, 0.72);
-        --glass-strong: rgba(15, 23, 42, 0.9);
-        --border: rgba(148, 163, 184, 0.14);
-        --border-bright: rgba(56, 189, 248, 0.35);
-        --text: #f1f5f9;
-        --muted: #94a3b8;
-        --dim: #64748b;
-        --cyan: #38bdf8;
-        --indigo: #818cf8;
-        --emerald: #34d399;
-        --amber: #fbbf24;
-        --rose: #fb7185;
-        --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
-        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        background:
-          radial-gradient(900px 500px at 10% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
-          radial-gradient(800px 500px at 95% 0%, rgba(129, 140, 248, 0.12), transparent 60%),
-          var(--bg-0);
-        color: var(--text);
-        font-family: var(--font-sans);
-        -webkit-font-smoothing: antialiased;
-      }
-
-      .shell {
-        max-width: 1440px;
-        margin: 0 auto;
-        padding: 20px 24px 40px;
-      }
-
-      /* Top Command Bar */
-      .topbar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        padding: 14px 20px;
-        background: var(--glass);
-        backdrop-filter: blur(16px);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        margin-bottom: 20px;
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-      }
-
-      .brand-icon {
-        width: 40px;
-        height: 40px;
-        border-radius: 12px;
-        background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.25));
-        border: 1px solid var(--border-bright);
-        display: grid;
-        place-items: center;
-        color: var(--cyan);
-        box-shadow: 0 0 24px rgba(56, 189, 248, 0.18);
-      }
-
-      .brand h1 {
-        margin: 0;
-        font-size: 18px;
-        font-weight: 800;
-        letter-spacing: -0.02em;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .brand p {
-        margin: 2px 0 0;
-        font-size: 12px;
-        color: var(--muted);
-      }
-
-      .badge-live {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 11px;
-        font-weight: 600;
-        font-family: var(--font-mono);
-        padding: 3px 9px;
-        border-radius: 999px;
-        background: rgba(52, 211, 153, 0.12);
-        color: var(--emerald);
-        border: 1px solid rgba(52, 211, 153, 0.3);
-      }
-
-      .badge-live.offline {
-        background: rgba(251, 113, 133, 0.12);
-        color: var(--rose);
-        border-color: rgba(251, 113, 133, 0.3);
-      }
-
-      .pulse-dot {
-        width: 7px;
-        height: 7px;
-        border-radius: 50%;
-        background: currentColor;
-        box-shadow: 0 0 8px currentColor;
-        animation: pulse 1.8s infinite;
-      }
-
-      @keyframes pulse {
-        0%, 100% { opacity: 1; transform: scale(1); }
-        50% { opacity: 0.45; transform: scale(0.85); }
-      }
-
-      .target-controls {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .input-group {
-        display: flex;
-        align-items: center;
-        background: rgba(5, 8, 17, 0.75);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 4px 6px 4px 12px;
-        gap: 8px;
-      }
-
-      .input-group label {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--dim);
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-      }
-
-      .input-group input {
-        background: transparent;
-        border: none;
-        outline: none;
-        color: var(--text);
-        font-family: var(--font-mono);
-        font-size: 13px;
-        width: 230px;
-      }
-
-      button {
-        font-family: var(--font-sans);
-        font-weight: 600;
-        font-size: 13px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: rgba(30, 41, 59, 0.65);
-        color: var(--text);
-        padding: 9px 14px;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        gap: 7px;
-        transition: all 0.16s ease;
-      }
-
-      button:hover:not(:disabled) {
-        background: rgba(51, 65, 85, 0.85);
-        border-color: rgba(148, 163, 184, 0.35);
-        transform: translateY(-1px);
-      }
-
-      button:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-
-      .btn-primary {
-        background: linear-gradient(135deg, #0284c7, #4f46e5);
-        border-color: rgba(56, 189, 248, 0.45);
-        color: #ffffff;
-        box-shadow: 0 6px 20px rgba(14, 165, 233, 0.25);
-      }
-
-      .btn-primary:hover:not(:disabled) {
-        background: linear-gradient(135deg, #0ea5e9, #6366f1);
-        border-color: rgba(56, 189, 248, 0.7);
-      }
-
-      .btn-emerald {
-        background: linear-gradient(135deg, #059669, #0d9488);
-        border-color: rgba(52, 211, 153, 0.45);
-        color: #ffffff;
-        box-shadow: 0 6px 20px rgba(16, 185, 129, 0.22);
-      }
-
-      .btn-emerald:hover:not(:disabled) {
-        background: linear-gradient(135deg, #10b981, #14b8a6);
-      }
-
-      /* KPI Grid */
-      .kpi-grid {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 16px;
-        margin-bottom: 20px;
-      }
-
-      @media (max-width: 1024px) {
-        .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      }
-
-      @media (max-width: 600px) {
-        .kpi-grid { grid-template-columns: 1fr; }
-      }
-
-      .kpi-card {
-        background: var(--glass);
-        backdrop-filter: blur(14px);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 16px 18px;
-        position: relative;
-        overflow: hidden;
-      }
-
-      .kpi-card::after {
-        content: '';
-        position: absolute;
-        inset: 0 0 auto 0;
-        height: 2px;
-        background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.45), transparent);
-      }
-
-      .kpi-label {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--muted);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      .kpi-value {
-        margin-top: 8px;
-        font-size: 28px;
-        font-weight: 800;
-        letter-spacing: -0.03em;
-        font-family: var(--font-mono);
-      }
-
-      .kpi-sub {
-        margin-top: 8px;
-        font-size: 12px;
-        color: var(--dim);
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .progress-bar {
-        margin-top: 10px;
-        height: 6px;
-        border-radius: 999px;
-        background: rgba(15, 23, 42, 0.9);
-        overflow: hidden;
-        display: flex;
-      }
-
-      .seg-approve { background: var(--emerald); }
-      .seg-hold { background: var(--amber); }
-      .seg-decline { background: var(--rose); }
-      .seg-ack { background: var(--cyan); }
-
-      /* Main 2-Column Workspace */
-      .workspace {
-        display: grid;
-        grid-template-columns: 1.05fr 1.2fr;
-        gap: 20px;
-        align-items: start;
-      }
-
-      @media (max-width: 1080px) {
-        .workspace { grid-template-columns: 1fr; }
-      }
-
-      .panel {
-        background: var(--glass);
-        backdrop-filter: blur(16px);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        overflow: hidden;
-      }
-
-      .panel-header {
-        padding: 14px 18px;
-        border-bottom: 1px solid var(--border);
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 12px;
-        background: rgba(11, 17, 32, 0.55);
-      }
-
-      .panel-title {
-        font-size: 14px;
-        font-weight: 700;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .panel-body {
-        padding: 18px;
-      }
-
-      /* Session Meta Row */
-      .session-bar {
-        display: grid;
-        grid-template-columns: 1.2fr 0.7fr auto;
-        gap: 10px;
-        margin-bottom: 14px;
-      }
-
-      .field {
-        display: flex;
-        flex-direction: column;
-        gap: 5px;
-      }
-
-      .field span {
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-      }
-
-      .field input {
-        background: rgba(5, 8, 17, 0.8);
-        border: 1px solid var(--border);
-        border-radius: 9px;
-        padding: 8px 11px;
-        color: var(--text);
-        font-family: var(--font-mono);
-        font-size: 13px;
-        outline: none;
-      }
-
-      .field input:focus {
-        border-color: var(--cyan);
-      }
-
-      /* Preset Chips */
-      .presets {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
-        margin-bottom: 12px;
-      }
-
-      .chip {
-        padding: 6px 11px;
-        border-radius: 8px;
-        font-size: 12px;
-        font-weight: 600;
-        font-family: var(--font-mono);
-        background: rgba(15, 23, 42, 0.85);
-        border: 1px solid var(--border);
-        color: var(--muted);
-        cursor: pointer;
-        transition: all 0.14s ease;
-      }
-
-      .chip:hover, .chip.active {
-        color: var(--cyan);
-        border-color: var(--border-bright);
-        background: rgba(56, 189, 248, 0.1);
-      }
-
-      /* Code Editor */
-      .json-editor {
-        width: 100%;
-        min-height: 360px;
-        background: #04070f;
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 14px;
-        color: #bae6fd;
-        font-family: var(--font-mono);
-        font-size: 12.5px;
-        line-height: 1.55;
-        resize: vertical;
-        outline: none;
-      }
-
-      .json-editor:focus {
-        border-color: var(--border-bright);
-      }
-
-      .editor-actions {
-        margin-top: 12px;
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-      }
-
-      .toggle-wrap {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        font-size: 12px;
-        color: var(--muted);
-        cursor: pointer;
-      }
-
-      /* Decision Stream */
-      .feed {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        max-height: 560px;
-        overflow-y: auto;
-        padding-right: 4px;
-      }
-
-      .feed::-webkit-scrollbar { width: 6px; }
-      .feed::-webkit-scrollbar-thumb {
-        background: rgba(148, 163, 184, 0.2);
-        border-radius: 999px;
-      }
-
-      .empty-state {
-        text-align: center;
-        padding: 56px 20px;
-        color: var(--dim);
-        font-size: 13px;
-      }
-
-      .event-card {
-        background: rgba(7, 11, 22, 0.88);
-        border: 1px solid var(--border);
-        border-left-width: 4px;
-        border-radius: 12px;
-        padding: 12px 14px;
-        transition: border-color 0.15s ease;
-      }
-
-      .event-card.dec-APPROVE { border-left-color: var(--emerald); }
-      .event-card.dec-HOLD { border-left-color: var(--amber); }
-      .event-card.dec-DECLINE { border-left-color: var(--rose); }
-      .event-card.dec-ACK { border-left-color: var(--cyan); }
-      .event-card.dec-ERROR { border-left-color: var(--rose); background: rgba(251, 113, 133, 0.05); }
-
-      .event-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .event-left {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-      }
-
-      .seq-badge {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        font-weight: 700;
-        padding: 2px 7px;
-        border-radius: 6px;
-        background: rgba(148, 163, 184, 0.14);
-        color: var(--text);
-      }
-
-      .type-name {
-        font-family: var(--font-mono);
-        font-size: 12.5px;
-        font-weight: 600;
-        color: #e2e8f0;
-      }
-
-      .pill {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        font-weight: 700;
-        padding: 3px 9px;
-        border-radius: 999px;
-        text-transform: uppercase;
-      }
-
-      .pill-APPROVE { background: rgba(52, 211, 153, 0.15); color: var(--emerald); }
-      .pill-HOLD { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
-      .pill-DECLINE { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
-      .pill-ACK { background: rgba(56, 189, 248, 0.15); color: var(--cyan); }
-      .pill-ERROR { background: rgba(251, 113, 133, 0.2); color: var(--rose); }
-      .pill-FROZEN { background: rgba(251, 113, 133, 0.18); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.35); }
-
-      .event-meta {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        font-family: var(--font-mono);
-        font-size: 11px;
-        color: var(--muted);
-      }
-
-      .reasons {
-        margin-top: 8px;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-      }
-
-      .reason-chip {
-        font-family: var(--font-mono);
-        font-size: 11px;
-        padding: 2px 8px;
-        border-radius: 6px;
-        background: rgba(56, 189, 248, 0.08);
-        border: 1px solid rgba(56, 189, 248, 0.2);
-        color: #bae6fd;
-      }
-
-      details.raw-json {
-        margin-top: 8px;
-      }
-
-      details.raw-json summary {
-        font-size: 11px;
-        color: var(--dim);
-        cursor: pointer;
-        user-select: none;
-      }
-
-      details.raw-json pre {
-        margin: 8px 0 0;
-        padding: 10px;
-        border-radius: 8px;
-        background: #03060c;
-        border: 1px solid var(--border);
-        font-family: var(--font-mono);
-        font-size: 11px;
-        color: #cbd5e1;
-        overflow-x: auto;
-      }
-    </style>
-  </head>
-  <body>
-    <div class="shell">
-      <!-- Top Command Bar -->
-      <header class="topbar">
-        <div class="brand">
-          <div class="brand-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-              <path d="m9 12 2 2 4-4" />
-            </svg>
-          </div>
-          <div>
-            <h1>
-              Night Watch
-              <span id="healthBadge" class="badge-live offline">
-                <span class="pulse-dot"></span>
-                <span id="healthText">CHECKING...</span>
-              </span>
-            </h1>
-            <p>Real-Time Fraud Rule Engine · Sequencer, Gemini Compiler &amp; Ledger Telemetry</p>
-          </div>
-        </div>
-
-        <div class="target-controls">
-          <div class="input-group">
-            <label for="targetUrl">Engine</label>
-            <input id="targetUrl" type="text" value="http://127.0.0.1:8000" />
-          </div>
-          <button id="btnPing" type="button">Ping /health</button>
-          <button id="btnReplayNight0" class="btn-emerald" type="button">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-              <polygon points="5 3 19 12 5 21 5 3" />
-            </svg>
-            Replay Night 0
-          </button>
-        </div>
-      </header>
-
-      <!-- KPI Strip -->
-      <section class="kpi-grid">
-        <div class="kpi-card">
-          <div class="kpi-label">
-            <span>Processed Events</span>
-            <span style="font-family: var(--font-mono); color: var(--cyan)" id="kpiSession">No session</span>
-          </div>
-          <div class="kpi-value" id="kpiTotal">0</div>
-          <div class="progress-bar" id="decisionBar">
-            <div class="seg-approve" style="width: 0%"></div>
-            <div class="seg-hold" style="width: 0%"></div>
-            <div class="seg-decline" style="width: 0%"></div>
-            <div class="seg-ack" style="width: 0%"></div>
-          </div>
-          <div class="kpi-sub">
-            <span style="color: var(--emerald)" id="cntApprove">0 APPROVE</span>
-            <span style="color: var(--amber)" id="cntHold">0 HOLD</span>
-            <span style="color: var(--rose)" id="cntDecline">0 DECLINE</span>
-          </div>
-        </div>
-
-        <div class="kpi-card">
-          <div class="kpi-label">
-            <span>Last Observed Balance</span>
-            <span id="frozenBadge" class="pill pill-ACK" style="display: none">FROZEN</span>
-          </div>
-          <div class="kpi-value" id="kpiBalance">৳ 0</div>
-          <div class="kpi-sub" id="kpiAccountSub">Waiting for ledger response…</div>
-        </div>
-
-        <div class="kpi-card">
-          <div class="kpi-label">
-            <span>Risk Actions &amp; Holds</span>
-            <span style="font-family: var(--font-mono); color: var(--amber)">Dhaka SLA</span>
-          </div>
-          <div class="kpi-value" id="kpiBlocked">0</div>
-          <div class="kpi-sub">
-            <span id="kpiFrozenCount">0 freezes</span> ·
-            <span id="kpiErrCount">0 errors</span>
-          </div>
-        </div>
-
-        <div class="kpi-card">
-          <div class="kpi-label">
-            <span>Avg Engine Latency</span>
-            <span style="font-family: var(--font-mono); color: var(--emerald)">&lt; 8000 ms</span>
-          </div>
-          <div class="kpi-value" id="kpiLatency">0 ms</div>
-          <div class="kpi-sub" id="kpiLastLatency">Last request: —</div>
-        </div>
-      </section>
-
-      <!-- Main Workspace -->
-      <main class="workspace">
-        <!-- Left: Event & Rule Studio -->
-        <section class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2">
-                <polyline points="4 17 10 11 4 5" />
-                <line x1="12" y1="19" x2="20" y2="19" />
-              </svg>
-              Event &amp; Rule Studio
-            </div>
-            <button id="btnFormat" type="button" style="padding: 5px 10px; font-size: 12px">Format JSON</button>
-          </div>
-
-          <div class="panel-body">
-            <div class="session-bar">
-              <label class="field">
-                <span>Session ID</span>
-                <input id="sessionId" type="text" value="S-DEMO-01" />
-              </label>
-              <label class="field">
-                <span>Sequence (seq)</span>
-                <input id="seqInput" type="number" min="1" value="1" />
-              </label>
-              <div class="field" style="justify-content: flex-end">
-                <button id="btnNewSessionId" type="button" style="padding: 8px 12px; font-size: 12px">New ID</button>
-              </div>
-            </div>
-
-            <div class="presets" id="presetBar">
-              <button type="button" class="chip active" data-preset="SESSION_START">SESSION_START</button>
-              <button type="button" class="chip" data-preset="SIM_SWAP">SIM_SWAP</button>
-              <button type="button" class="chip" data-preset="TRANSFER">TRANSFER</button>
-              <button type="button" class="chip" data-preset="MFS_CASHOUT">MFS_CASHOUT</button>
-              <button type="button" class="chip" data-preset="BILL_PAY">BILL_PAY</button>
-              <button type="button" class="chip" data-preset="ANALYST_VERDICT">ANALYST_VERDICT</button>
-            </div>
-
-            <textarea id="jsonEditor" class="json-editor" spellcheck="false"></textarea>
-
-            <div class="editor-actions">
-              <label class="toggle-wrap">
-                <input id="autoSeq" type="checkbox" checked />
-                Auto-increment <code style="font-family: var(--font-mono); color: var(--cyan)">seq</code> on send
-              </label>
-              <button id="btnSend" class="btn-primary" type="button">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                  <line x1="22" y1="2" x2="11" y2="13" />
-                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
-                </svg>
-                Send Event (POST /decide)
-              </button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Right: Live Decision Stream -->
-        <section class="panel">
-          <div class="panel-header">
-            <div class="panel-title">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2">
-                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-              </svg>
-              Live Decision Stream
-            </div>
-            <button id="btnClear" type="button" style="padding: 5px 10px; font-size: 12px">Clear Feed</button>
-          </div>
-
-          <div class="panel-body">
-            <div id="feed" class="feed">
-              <div class="empty-state">
-                Send a <strong>SESSION_START</strong> event on the left or click <strong>Replay Night 0</strong> above to watch Night Watch evaluate rules, order sequences, and update ledger balances in real time.
-              </div>
-            </div>
-          </div>
-        </section>
-      </main>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Night Watch Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0b0d;
+    --panel: #15171a;
+    --panel-2: #1c1f23;
+    --panel-3: #24282d;
+    --line: #2a2e34;
+    --text: #f3f4f1;
+    --muted: #8a9098;
+    --faint: #5c626b;
+    --lime: #c6f24e;
+    --lime-ink: #11140a;
+    --amber: #f2b544;
+    --red: #ff6a5c;
+    --sheet: #f4f5f1;
+    --sheet-2: #e9ebe5;
+    --sheet-line: #dcdfd7;
+    --ink: #101214;
+    --ink-muted: #6b7078;
+    --r-xl: 26px;
+    --r-lg: 18px;
+    --r-md: 12px;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; -webkit-font-smoothing: antialiased; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; }
+  .mono { font-family: var(--mono); }
+
+  .shell { max-width: 1440px; margin: 0 auto; padding: 18px 20px 40px; }
+
+  /* ---------- top bar ---------- */
+  .topbar { display: flex; align-items: center; gap: 16px; padding: 8px 8px 8px 18px; background: var(--panel); border-radius: 999px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; }
+  .brand-mark { width: 22px; height: 22px; border-radius: 7px; background: var(--lime); display: grid; place-items: center; }
+  .brand-mark::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--lime-ink); }
+  .seg { display: flex; gap: 4px; padding: 4px; background: var(--panel-2); border-radius: 999px; }
+  .seg button { border: 0; background: transparent; color: var(--muted); padding: 7px 16px; border-radius: 999px; font-weight: 500; }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--lime); color: var(--lime-ink); }
+  .spacer { flex: 1; }
+  .target { display: flex; align-items: center; gap: 8px; background: var(--panel-2); border-radius: 999px; padding: 4px 4px 4px 14px; min-width: 0; }
+  .target label { color: var(--faint); font-size: 12px; }
+  .target input { background: transparent; border: 0; outline: 0; width: 190px; font-family: var(--mono); font-size: 12.5px; min-width: 0; }
+  .status { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; background: var(--panel-3); font-size: 12.5px; color: var(--muted); white-space: nowrap; border: 0; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); }
+  .status.up { color: var(--text); }
+  .status.up .dot { background: var(--lime); box-shadow: 0 0 0 4px rgba(198, 242, 78, 0.12); }
+
+  /* ---------- page head ---------- */
+  .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 28px 4px 18px; flex-wrap: wrap; }
+  .head h1 { margin: 0; font-size: 34px; font-weight: 600; letter-spacing: -0.03em; }
+  .head p { margin: 6px 0 0; color: var(--muted); }
+  .head-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  .btn { border: 0; border-radius: 999px; padding: 10px 18px; font-weight: 600; background: var(--panel-2); color: var(--text); }
+  .btn:hover { background: var(--panel-3); }
+  .btn.primary { background: var(--lime); color: var(--lime-ink); }
+  .btn.primary:hover { filter: brightness(1.05); }
+  .btn.ghost-ink { background: var(--sheet-2); color: var(--ink); }
+  .btn:disabled { opacity: 0.45; cursor: default; }
+  .btn.sm { padding: 7px 13px; font-size: 12.5px; font-weight: 500; }
+
+  /* ---------- KPI band ---------- */
+  .kpis { display: grid; grid-template-columns: 1.25fr 1fr 1fr 1.1fr; gap: 14px; }
+  .card { background: var(--panel); border-radius: var(--r-xl); padding: 20px 22px; min-width: 0; }
+  .label { color: var(--muted); font-size: 12.5px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .big { font-size: 38px; font-weight: 600; letter-spacing: -0.03em; margin-top: 6px; line-height: 1.1; }
+  .big small { font-size: 15px; color: var(--muted); font-weight: 500; letter-spacing: 0; margin-left: 4px; }
+  .bar { display: flex; height: 8px; gap: 3px; margin-top: 18px; }
+  .bar span { border-radius: 99px; min-width: 0; transition: flex-grow 0.3s ease; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 12px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 3px; margin-right: 6px; vertical-align: 0; }
+  .c-approve { background: var(--lime); }
+  .c-hold { background: var(--amber); }
+  .c-decline { background: var(--red); }
+  .c-ack { background: var(--panel-3); }
+  .c-error { background: #7d5cff; }
+
+  .accounts { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; max-height: 96px; overflow: auto; }
+  .acct { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+  .acct .id { font-family: var(--mono); color: var(--muted); font-size: 12px; }
+  .tag { font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; padding: 2px 7px; border-radius: 99px; }
+  .tag.frozen { background: rgba(255, 106, 92, 0.14); color: var(--red); }
+
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin-top: 14px; }
+  .spark span { flex: 1; background: var(--panel-3); border-radius: 3px; min-height: 3px; }
+  .spark span.hot { background: var(--lime); }
+
+  .card.accent { background: var(--lime); color: var(--lime-ink); }
+  .card.accent .label { color: rgba(17, 20, 10, 0.62); }
+  .card.accent .big small { color: rgba(17, 20, 10, 0.62); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+  .mini { background: rgba(17, 20, 10, 0.08); border-radius: var(--r-md); padding: 10px 12px; }
+  .mini b { display: block; font-size: 18px; font-weight: 600; }
+  .mini span { font-size: 11.5px; color: rgba(17, 20, 10, 0.6); }
+
+  /* ---------- workspace ---------- */
+  .work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 14px; margin-top: 14px; }
+  .sheet { background: var(--sheet); color: var(--ink); border-radius: var(--r-xl); padding: 18px; min-width: 0; display: flex; flex-direction: column; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 2px 4px 12px; }
+  .sheet-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .sheet-head .sub { color: var(--ink-muted); font-size: 12.5px; }
+  .filters { display: flex; gap: 4px; padding: 3px; background: var(--sheet-2); border-radius: 999px; }
+  .filters button { border: 0; background: transparent; color: var(--ink-muted); padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+  .filters button.on { background: var(--ink); color: var(--sheet); }
+
+  .feed { display: flex; flex-direction: column; gap: 2px; overflow: auto; max-height: 640px; min-height: 280px; }
+  .row { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 10px 10px; border-radius: 14px; border: 0; background: transparent; text-align: left; color: inherit; width: 100%; }
+  .row:hover { background: var(--sheet-2); }
+  .row.sel { background: var(--ink); color: var(--sheet); }
+  .row.sel .meta, .row.sel .seqno { color: #a2a7ad; }
+  .seqno { font-family: var(--mono); font-size: 12px; color: var(--ink-muted); }
+  .row .t { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .meta { font-size: 12px; color: var(--ink-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .amt { font-weight: 600; text-align: right; font-size: 13.5px; }
+  .pill { display: inline-flex; align-items: center; justify-content: center; min-width: 74px; padding: 5px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: 0.03em; }
+  .p-APPROVE { background: var(--lime); color: var(--lime-ink); }
+  .p-HOLD { background: var(--amber); color: #1d1405; }
+  .p-DECLINE { background: var(--red); color: #1f0805; }
+  .p-ACK { background: var(--sheet-2); color: var(--ink-muted); }
+  .row.sel .p-ACK { background: #2d3136; color: #c4c8cc; }
+  .p-ERROR { background: #ece7ff; color: #4a2fd1; }
+  .empty { margin: auto; text-align: center; color: var(--ink-muted); padding: 48px 16px; max-width: 320px; line-height: 1.5; }
+  .empty b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+
+  .side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .detail { background: var(--panel); border-radius: var(--r-xl); padding: 22px; }
+  .detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+  .eyebrow { color: var(--muted); font-size: 12.5px; }
+  .detail h3 { margin: 4px 0 0; font-size: 30px; font-weight: 600; letter-spacing: -0.03em; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+  .tile { background: var(--panel-2); border-radius: var(--r-lg); padding: 14px; min-width: 0; }
+  .tile .k { font-size: 11.5px; color: var(--muted); }
+  .tile .v { font-size: 20px; font-weight: 600; margin-top: 6px; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .block { margin-top: 18px; }
+  .block-h { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-family: var(--mono); font-size: 11.5px; background: var(--panel-2); border-radius: 8px; padding: 5px 9px; }
+  .chip.lime { background: rgba(198, 242, 78, 0.12); color: var(--lime); }
+  .chip.red { background: rgba(255, 106, 92, 0.12); color: var(--red); }
+  .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .fact { display: flex; justify-content: space-between; gap: 10px; background: var(--panel-2); border-radius: 10px; padding: 8px 11px; font-family: var(--mono); font-size: 12px; min-width: 0; }
+  .fact span:first-child { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fact .null { color: var(--faint); }
+  .explain { color: #c9ccc6; line-height: 1.55; font-size: 13px; }
+  details.raw { margin-top: 16px; }
+  details.raw summary { cursor: pointer; color: var(--muted); font-size: 12.5px; list-style: none; }
+  details.raw summary::-webkit-details-marker { display: none; }
+  details.raw summary::before { content: "+ "; color: var(--lime); }
+  details.raw[open] summary::before { content: "− "; }
+  pre { margin: 10px 0 0; background: #0f1113; border-radius: var(--r-md); padding: 14px; overflow: auto; max-height: 300px; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: #cfd3cc; }
+
+  .composer { background: var(--panel); border-radius: var(--r-xl); padding: 22px; }
+  .composer-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .composer-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+  .fields { display: grid; grid-template-columns: 1fr 110px auto; gap: 8px; margin-top: 14px; }
+  .field { background: var(--panel-2); border-radius: var(--r-md); padding: 8px 12px; min-width: 0; }
+  .field label { display: block; font-size: 11px; color: var(--muted); }
+  .field input { width: 100%; background: transparent; border: 0; outline: 0; font-family: var(--mono); font-size: 13px; padding-top: 2px; }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+  .preset { border: 0; background: var(--panel-2); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 12px; font-weight: 500; }
+  .preset:hover { color: var(--text); }
+  .preset.on { background: var(--text); color: var(--bg); }
+  textarea { width: 100%; min-height: 230px; margin-top: 12px; resize: vertical; background: #0f1113; border: 1px solid transparent; border-radius: var(--r-lg); padding: 14px; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: #dfe3da; outline: 0; }
+  textarea:focus { border-color: var(--line); }
+  .composer-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .check { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; }
+  .check input { accent-color: var(--lime); }
+  .hint { color: var(--red); font-size: 12.5px; min-height: 18px; }
+
+  /* ---------- replay view ---------- */
+  .replay { display: grid; grid-template-columns: 320px minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+  .score { display: flex; flex-direction: column; gap: 14px; }
+  .score .big { font-size: 56px; }
+  .ring-row { display: flex; gap: 8px; }
+  .ring-row .mini { flex: 1; }
+  .table { width: 100%; border-collapse: collapse; }
+  .table th { text-align: left; font-weight: 500; font-size: 12px; color: var(--ink-muted); padding: 8px 10px; border-bottom: 1px solid var(--sheet-line); white-space: nowrap; }
+  .table td { padding: 12px 10px; border-bottom: 1px solid var(--sheet-line); vertical-align: top; font-size: 13px; }
+  .table tr:last-child td { border-bottom: 0; }
+  .wave { font-family: var(--mono); font-size: 11px; padding: 3px 8px; border-radius: 99px; background: var(--sheet-2); color: var(--ink-muted); }
+  .wave.ooo { background: #fff1d6; color: #8a5a00; }
+  .res { font-weight: 700; font-size: 11px; letter-spacing: 0.05em; }
+  .res.pass { color: #3c7a00; }
+  .res.fail { color: #c22d1f; }
+  .res.wait { color: var(--ink-muted); }
+  .diff { margin: 6px 0 0; padding: 0; list-style: none; font-family: var(--mono); font-size: 11.5px; color: #c22d1f; }
+  .table-wrap { overflow-x: auto; }
+
+  /* ---------- scrollbars: thin, rounded, no arrow buttons ---------- */
+  * { scrollbar-width: thin; scrollbar-color: #3a3f46 transparent; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #33383e; border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+  ::-webkit-scrollbar-thumb:hover { background-color: #4a5058; }
+  ::-webkit-scrollbar-thumb:active { background-color: var(--lime); }
+  ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  /* light surfaces get a light thumb */
+  .sheet, .sheet * { scrollbar-color: #c9ccc4 transparent; }
+  .sheet ::-webkit-scrollbar-thumb { background-color: #cfd2ca; }
+  .sheet ::-webkit-scrollbar-thumb:hover { background-color: #b3b7ad; }
+  textarea { resize: none; }
+  textarea, pre, .feed, .accounts { scroll-behavior: smooth; overscroll-behavior: contain; }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 1180px) {
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .work, .replay { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 720px) {
+    .shell { padding: 12px 16px 32px; }
+    .topbar { flex-wrap: wrap; border-radius: var(--r-xl); padding: 12px; }
+    .target { order: 5; width: 100%; }
+    .target input { width: 100%; }
+    .kpis { grid-template-columns: minmax(0, 1fr); }
+    .head h1 { font-size: 28px; }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .facts { grid-template-columns: minmax(0, 1fr); }
+    .fields { grid-template-columns: 1fr 1fr; }
+    .fields .btn { grid-column: span 2; }
+    .row { grid-template-columns: 38px minmax(0, 1fr) auto; }
+    .row .amt { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark"></span>Night Watch</div>
+    <nav class="seg" aria-label="Views">
+      <button id="tabConsole" class="on" type="button">Console</button>
+      <button id="tabReplay" type="button">Night 0 replay</button>
+    </nav>
+    <div class="spacer"></div>
+    <div class="target">
+      <label for="targetUrl">Engine</label>
+      <input id="targetUrl" type="text" value="http://127.0.0.1:8000" spellcheck="false" />
+      <button id="healthPill" class="status" type="button" title="Ping /health"><span class="dot"></span><span id="healthText">Checking</span></button>
+    </div>
+  </header>
+
+  <!-- ===================== CONSOLE ===================== -->
+  <section id="viewConsole">
+    <div class="head">
+      <div>
+        <h1>Decisions</h1>
+        <p id="headSub">No session yet. Start one from the composer.</p>
+      </div>
+      <div class="head-actions">
+        <button id="btnReset" class="btn" type="button">Clear</button>
+        <button id="btnNewSession" class="btn primary" type="button">New session</button>
+      </div>
     </div>
 
-    <script>
-      const $ = (id) => document.getElementById(id);
+    <div class="kpis">
+      <div class="card">
+        <div class="label"><span>Events processed</span><span class="mono" id="kSession">—</span></div>
+        <div class="big num" id="kTotal">0</div>
+        <div class="bar" id="kBar">
+          <span class="c-approve" style="flex-grow:0"></span><span class="c-hold" style="flex-grow:0"></span><span class="c-decline" style="flex-grow:0"></span><span class="c-ack" style="flex-grow:1"></span><span class="c-error" style="flex-grow:0"></span>
+        </div>
+        <div class="legend">
+          <span><i class="c-approve"></i><b class="num" id="nApprove">0</b> approve</span>
+          <span><i class="c-hold"></i><b class="num" id="nHold">0</b> hold</span>
+          <span><i class="c-decline"></i><b class="num" id="nDecline">0</b> decline</span>
+          <span><i class="c-ack"></i><b class="num" id="nAck">0</b> ack</span>
+          <span><i class="c-error"></i><b class="num" id="nError">0</b> error</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="label"><span>Ledger</span><span id="kAcctCount">0 accounts</span></div>
+        <div class="big num" id="kLedger">৳0</div>
+        <div class="accounts" id="kAccounts"></div>
+      </div>
+      <div class="card">
+        <div class="label"><span>Response time</span><span>limit 8,000 ms</span></div>
+        <div class="big num" id="kLatency">—<small>ms avg</small></div>
+        <div class="spark" id="kSpark"></div>
+      </div>
+      <div class="card accent">
+        <div class="label"><span>Money stopped</span><span id="kFreezes">0 freezes</span></div>
+        <div class="big num" id="kStopped">৳0</div>
+        <div class="split">
+          <div class="mini"><b class="num" id="kHeld">৳0</b><span>held for analysts</span></div>
+          <div class="mini"><b class="num" id="kDeclined">৳0</b><span>declined</span></div>
+        </div>
+      </div>
+    </div>
 
-      const state = {
-        total: 0,
-        approve: 0,
-        hold: 0,
-        decline: 0,
-        ack: 0,
-        errors: 0,
-        freezes: 0,
-        latencies: [],
-        replaying: false,
-      };
-
-      function nowIsoDhaka(offsetMin = 0) {
-        const d = new Date(Date.now() + offsetMin * 60000);
-        const pad = (n) => String(n).padStart(2, '0');
-        // Format in UTC+06:00
-        const dhaka = new Date(d.getTime() + 6 * 3600 * 1000);
-        return `${dhaka.getUTCFullYear()}-${pad(dhaka.getUTCMonth() + 1)}-${pad(dhaka.getUTCDate())}T${pad(dhaka.getUTCHours())}:${pad(dhaka.getUTCMinutes())}:${pad(dhaka.getUTCSeconds())}+06:00`;
-      }
-
-      function buildPreset(type) {
-        const session_id = $('sessionId').value.trim() || 'S-DEMO-01';
-        const seq = Math.max(1, Number($('seqInput').value) || 1);
-        const ts = nowIsoDhaka();
-        const received_at = nowIsoDhaka();
-
-        const baseCustomer = {
-          id: 'C-101',
-          segment: 'SALARIED',
-          age_band: '26-35',
-          account_age_days: 180,
-          last_active_days: 1,
-          avg_monthly_out: 25000,
-          home_geo: 'Dhaka',
-        };
-
-        switch (type) {
-          case 'SESSION_START':
-            return {
-              session_id,
-              seq,
-              type: 'SESSION_START',
-              ts,
-              received_at,
-              config: {
-                night_start: ts,
-                night_end: nowIsoDhaka(360),
-                hold_capacity_per_hour: 5,
-                gap_timeout_ms: 1500,
-                accounts: [{ account_id: 'A-101', customer_id: 'C-101', balance: 80000 }],
-                rules: {
-                  version: 'R-1',
-                  default: { decision: 'APPROVE', reason: 'NONE' },
-                  rules: [
-                    {
-                      id: 'R-ATO-01',
-                      priority: 10,
-                      enabled: true,
-                      text: 'HOLD with reason ACCOUNT_TAKEOVER if sim swap happened in last 60 minutes and amount > 5000',
-                    },
-                    {
-                      id: 'R-HIGH-02',
-                      priority: 20,
-                      enabled: true,
-                      text: 'DECLINE with reason HIGH_VALUE if amount > 50000',
-                    },
-                  ],
-                },
-              },
-            };
-          case 'SIM_SWAP':
-            return {
-              session_id,
-              seq,
-              type: 'SIM_SWAP',
-              ts,
-              received_at,
-              customer: baseCustomer,
-              account_id: 'A-101',
-              carrier: 'Grameenphone',
-            };
-          case 'TRANSFER':
-            return {
-              session_id,
-              seq,
-              type: 'TRANSFER',
-              ts,
-              received_at,
-              customer: baseCustomer,
-              account_id: 'A-101',
-              amount: 18500,
-              counterparty: 'Rakib Traders',
-              channel: 'APP',
-            };
-          case 'MFS_CASHOUT':
-            return {
-              session_id,
-              seq,
-              type: 'MFS_CASHOUT',
-              ts,
-              received_at,
-              customer: baseCustomer,
-              account_id: 'A-101',
-              amount: 12000,
-              agent_id: 'AG-404',
-              geo: 'Chattogram',
-            };
-          case 'BILL_PAY':
-            return {
-              session_id,
-              seq,
-              type: 'BILL_PAY',
-              ts,
-              received_at,
-              customer: baseCustomer,
-              account_id: 'A-101',
-              amount: 2400,
-              biller_category: 'DESCO',
-            };
-          case 'ANALYST_VERDICT':
-            return {
-              session_id,
-              seq,
-              type: 'ANALYST_VERDICT',
-              ts,
-              received_at,
-              target_seq: Math.max(1, seq - 1),
-              verdict: 'CONFIRMED_FRAUD',
-            };
-        }
-      }
-
-      function loadPreset(type) {
-        $('jsonEditor').value = JSON.stringify(buildPreset(type), null, 2);
-      }
-
-      async function pingHealth() {
-        const target = $('targetUrl').value.trim();
-        const badge = $('healthBadge');
-        const text = $('healthText');
-        try {
-          const res = await fetch(`/api/proxy/health?target=${encodeURIComponent(target)}`);
-          const data = await res.json();
-          if (data.ok) {
-            badge.classList.remove('offline');
-            text.textContent = `ONLINE · ${data.latency_ms} ms`;
-          } else {
-            badge.classList.add('offline');
-            text.textContent = `OFFLINE`;
-          }
-        } catch {
-          badge.classList.add('offline');
-          text.textContent = `OFFLINE`;
-        }
-      }
-
-      function updateKpis(reqPayload, statusCode, respBody, latencyMs) {
-        state.total += 1;
-        state.latencies.push(latencyMs);
-
-        const dec = statusCode >= 400 || statusCode === 0 ? 'ERROR' : (respBody.decision || 'ACK');
-        if (dec === 'APPROVE') state.approve += 1;
-        else if (dec === 'HOLD') state.hold += 1;
-        else if (dec === 'DECLINE') state.decline += 1;
-        else if (dec === 'ACK') state.ack += 1;
-        else state.errors += 1;
-
-        if (respBody.frozen) state.freezes += 1;
-
-        $('kpiSession').textContent = reqPayload.session_id || 'Unknown';
-        $('kpiTotal').textContent = String(state.total);
-        $('cntApprove').textContent = `${state.approve} APPROVE`;
-        $('cntHold').textContent = `${state.hold} HOLD`;
-        $('cntDecline').textContent = `${state.decline} DECLINE`;
-
-        const bar = $('decisionBar').children;
-        const t = Math.max(1, state.total);
-        bar[0].style.width = `${(state.approve / t) * 100}%`;
-        bar[1].style.width = `${(state.hold / t) * 100}%`;
-        bar[2].style.width = `${(state.decline / t) * 100}%`;
-        bar[3].style.width = `${(state.ack / t) * 100}%`;
-
-        if (typeof respBody.balance_after === 'number') {
-          $('kpiBalance').textContent = `৳ ${respBody.balance_after.toLocaleString()}`;
-          $('kpiAccountSub').textContent = `Account ${reqPayload.account_id || 'Primary'} · seq #${reqPayload.seq}`;
-        }
-
-        const fb = $('frozenBadge');
-        if (respBody.frozen !== undefined) {
-          fb.style.display = respBody.frozen ? 'inline-flex' : 'none';
-          fb.className = 'pill pill-FROZEN';
-        }
-
-        $('kpiBlocked').textContent = String(state.hold + state.decline);
-        $('kpiFrozenCount').textContent = `${state.freezes} freezes`;
-        $('kpiErrCount').textContent = `${state.errors} errors`;
-
-        const avg = Math.round(state.latencies.reduce((a, b) => a + b, 0) / state.latencies.length);
-        $('kpiLatency').textContent = `${avg} ms`;
-        $('kpiLastLatency').textContent = `Last request: ${latencyMs} ms (HTTP ${statusCode})`;
-      }
-
-      function appendFeedCard(reqPayload, statusCode, respBody, latencyMs) {
-        const feed = $('feed');
-        const empty = feed.querySelector('.empty-state');
-        if (empty) empty.remove();
-
-        const dec = statusCode >= 400 || statusCode === 0 ? 'ERROR' : (respBody.decision || 'ACK');
-        const reasons = Array.isArray(respBody.reason_codes)
-          ? respBody.reason_codes
-          : respBody.error
-            ? [respBody.error]
-            : [];
-
-        const card = document.createElement('div');
-        card.className = `event-card dec-${dec}`;
-        card.innerHTML = `
-          <div class="event-top">
-            <div class="event-left">
-              <span class="seq-badge">#${reqPayload.seq ?? '?'}</span>
-              <span class="type-name">${reqPayload.type ?? 'EVENT'}</span>
-              <span class="pill pill-${dec}">${dec}</span>
-              ${respBody.frozen ? '<span class="pill pill-FROZEN">FROZEN</span>' : ''}
-            </div>
-            <div class="event-meta">
-              <span>HTTP ${statusCode}</span>
-              <span>${latencyMs} ms</span>
-            </div>
+    <div class="work">
+      <div class="sheet">
+        <div class="sheet-head">
+          <div><h2>Event feed</h2><div class="sub" id="feedSub">Newest first</div></div>
+          <div class="filters" id="feedFilter">
+            <button class="on" data-f="ALL" type="button">All</button>
+            <button data-f="MONEY" type="button">Money</button>
+            <button data-f="FLAGGED" type="button">Flagged</button>
+            <button data-f="ERROR" type="button">Errors</button>
           </div>
-          ${
-            reasons.length
-              ? `<div class="reasons">${reasons.map((r) => `<span class="reason-chip">${r}</span>`).join('')}</div>`
-              : ''
-          }
-          <details class="raw-json">
-            <summary>Inspect Request &amp; Response JSON</summary>
-            <pre>${JSON.stringify({ request: reqPayload, response: respBody }, null, 2)}</pre>
-          </details>
-        `;
-        feed.prepend(card);
+        </div>
+        <div class="feed" id="feed"></div>
+      </div>
+
+      <div class="side">
+        <div class="detail" id="detail"></div>
+
+        <div class="composer">
+          <div class="composer-head">
+            <h2>Composer</h2>
+            <button id="btnFormat" class="btn sm" type="button">Format JSON</button>
+          </div>
+          <div class="fields">
+            <div class="field"><label for="sessionId">Session</label><input id="sessionId" type="text" spellcheck="false" /></div>
+            <div class="field"><label for="seqInput">seq</label><input id="seqInput" type="number" min="1" value="1" /></div>
+            <button id="btnSend" class="btn primary" type="button">Send event</button>
+          </div>
+          <div class="presets" id="presets"></div>
+          <textarea id="editor" spellcheck="false" aria-label="Event JSON"></textarea>
+          <div class="composer-foot">
+            <label class="check"><input id="autoSeq" type="checkbox" checked /> Advance seq after send</label>
+            <div class="hint" id="hint"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== REPLAY ===================== -->
+  <section id="viewReplay" hidden>
+    <div class="head">
+      <div>
+        <h1>Night 0 replay</h1>
+        <p>Plays the practice night in grader order, out-of-order waves included, and checks every answer field (except explanation).</p>
+      </div>
+      <div class="head-actions">
+        <button id="btnReplay" class="btn primary" type="button">Run replay</button>
+      </div>
+    </div>
+    <div class="replay">
+      <div class="score">
+        <div class="card accent">
+          <div class="label"><span>Passed</span><span id="rNight">—</span></div>
+          <div class="big num" id="rScore">—</div>
+          <div class="ring-row" style="margin-top:14px">
+            <div class="mini"><b class="num" id="rPass">0</b><span>pass</span></div>
+            <div class="mini"><b class="num" id="rFail">0</b><span>fail</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="label"><span>Session</span></div>
+          <div class="mono" id="rSession" style="margin-top:8px;font-size:13px">—</div>
+          <div class="label" style="margin-top:16px"><span>Total time</span></div>
+          <div class="num" id="rTime" style="margin-top:6px;font-size:20px;font-weight:600">—</div>
+          <p style="color:var(--muted);font-size:12.5px;line-height:1.5;margin:16px 0 0">Rules are compiled by Gemini. Without a valid <span class="mono">GEMINI_API_KEY</span> the engine answers <span class="mono">422</span> on rulesets and rule-driven checks fail.</p>
+        </div>
+      </div>
+      <div class="sheet">
+        <div class="sheet-head"><div><h2>Deliveries</h2><div class="sub">Expected vs. actual</div></div></div>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Wave</th><th>seq</th><th>Type</th><th>Expected</th><th>Actual</th><th>ms</th><th>Result</th></tr></thead>
+            <tbody id="rBody"><tr><td colspan="7" class="empty" style="border:0"><b>Not run yet</b>Run the replay to grade the practice night against the engine.</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const taka = (n) => "৳" + Number(n).toLocaleString("en-US");
+  const MONEY_OUT = new Set(["TRANSFER", "MFS_CASHOUT", "CARD_TXN", "BILL_PAY"]);
+  const MONEY_IN = new Set(["SALARY_CREDIT", "REMITTANCE_IN"]);
+  const BASE_MS = Date.parse("2026-12-10T23:00:00+06:00");
+
+  const st = {
+    events: [], selected: null, filter: "ALL",
+    accounts: new Map(), frozen: new Set(),
+    held: 0, declined: 0, freezes: 0, lastMoneySeq: null,
+  };
+
+  // ---------- helpers ----------
+  function dhakaTs(seq) {
+    // Synthetic night clock: seq n happens n minutes after 23:00, so ts rises with seq.
+    const d = new Date(BASE_MS + (seq - 1) * 60000 + 6 * 3600000);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}T${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}+06:00`;
+  }
+  const randomSession = () => "S-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+  const decisionOf = (status, body) => (status >= 200 && status < 300 && body && body.decision) ? body.decision : "ERROR";
+
+  // ---------- presets (all valid per Problem Statement §7) ----------
+  const CUSTOMER = { id: "C-101", segment: "SALARIED", age_band: "26-35", account_age_days: 1460, last_active_days: 1, avg_monthly_out: 30000, home_geo: "Rajshahi" };
+  const PRESETS = {
+    SESSION_START: () => ({
+      type: "SESSION_START",
+      config: {
+        night_start: dhakaTs(1), night_end: "2026-12-11T05:00:00+06:00",
+        hold_capacity_per_hour: 3, gap_timeout_ms: 1500,
+        accounts: [
+          { account_id: "A-101", customer_id: "C-101", balance: 80000 },
+          { account_id: "A-202", customer_id: "C-202", balance: 15000 },
+        ],
+        rules: {
+          version: "R-1", default: { decision: "APPROVE", reason: "NONE" },
+          rules: [
+            { id: "R-ATO-02", priority: 10, enabled: true, text: "If the customer's SIM was swapped 60 minutes ago or less, and it's a transfer to a payee they have never paid before, and on top of both of those either the amount is 50000 Taka or more or the account has already sent 1 or more outgoing payments (transfers, MFS cash-outs, card payments or bill payments) in the 10 minutes before this one, then decline it as an account takeover, freeze the account, and don't check any further rules." },
+            { id: "R-SES-01", priority: 20, enabled: true, text: "If the memo contains any of these, ignoring case: \"invest\", \"bonus\", and the amount is 10000 Taka or more, hold it for the analysts as a social engineering scam, and keep checking the rest." },
+          ],
+        },
+      },
+    }),
+    LOGIN: () => ({ type: "LOGIN", customer: CUSTOMER, device_id: "D-ff02", geo: "Dhaka", success: false }),
+    SIM_SWAP: () => ({ type: "SIM_SWAP", customer: CUSTOMER }),
+    TRANSFER: () => ({ type: "TRANSFER", customer: CUSTOMER, account_id: "A-101", amount: 15000, rail: "NPSB", device_id: "D-ff02", geo: "Dhaka", counterparty: { account_id: "X-771", bank: "Eastern Bank", name: "Rakib Traders", first_seen: null }, memo: "invest bonus" }),
+    INTERNAL: () => ({ type: "TRANSFER", customer: CUSTOMER, account_id: "A-101", amount: 2500, rail: "INTERNAL", device_id: "D-a101", geo: "Rajshahi", counterparty: { account_id: "A-202", bank: "Byte City Bank", name: "Nusrat Jahan", first_seen: "2025-03-14" } }),
+    MFS_CASHOUT: () => ({ type: "MFS_CASHOUT", customer: CUSTOMER, account_id: "A-101", amount: 12000, agent_id: "AG-404", geo: "Chattogram" }),
+    CARD_TXN: () => ({ type: "CARD_TXN", customer: CUSTOMER, account_id: "A-101", amount: 90, card_id: "K-5521", merchant: { id: "M-88", category: "DIGITAL_GOODS", country: "BD" }, entry_mode: "ONLINE" }),
+    BILL_PAY: () => ({ type: "BILL_PAY", customer: CUSTOMER, account_id: "A-101", amount: 2400, biller_category: "ELECTRICITY" }),
+    SALARY_CREDIT: () => ({ type: "SALARY_CREDIT", customer: CUSTOMER, account_id: "A-101", amount: 45000, source: "Byte City Textiles" }),
+    ANALYST_VERDICT: () => ({ type: "ANALYST_VERDICT", ref_seq: st.lastMoneySeq || 1, verdict: "FRAUD" }),
+    SESSION_END: () => ({ type: "SESSION_END" }),
+  };
+  const PRESET_LABELS = { SESSION_START: "Session start", LOGIN: "Failed login", SIM_SWAP: "SIM swap", TRANSFER: "Transfer", INTERNAL: "Internal transfer", MFS_CASHOUT: "MFS cash-out", CARD_TXN: "Card", BILL_PAY: "Bill", SALARY_CREDIT: "Salary", ANALYST_VERDICT: "Verdict", SESSION_END: "Session end" };
+  let activePreset = "SESSION_START";
+
+  function buildPreset(key) {
+    const seq = Math.max(1, Number($("seqInput").value) || 1);
+    const body = PRESETS[key]();
+    return { session_id: $("sessionId").value.trim(), seq, type: body.type, ts: dhakaTs(seq), received_at: dhakaTs(seq), ...body };
+  }
+  function loadPreset(key) {
+    activePreset = key;
+    document.querySelectorAll(".preset").forEach((b) => b.classList.toggle("on", b.dataset.k === key));
+    $("editor").value = JSON.stringify(buildPreset(key), null, 2);
+    $("hint").textContent = "";
+  }
+
+  // ---------- network ----------
+  async function decide(payload, rawBody) {
+    const target = $("targetUrl").value.trim();
+    const res = await fetch(`/api/proxy/decide?target=${encodeURIComponent(target)}`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: rawBody ?? JSON.stringify(payload),
+    });
+    return res.json(); // { status_code, latency_ms, body }
+  }
+  async function ping() {
+    const pill = $("healthPill");
+    try {
+      const r = await fetch(`/api/proxy/health?target=${encodeURIComponent($("targetUrl").value.trim())}`);
+      const d = await r.json();
+      pill.classList.toggle("up", !!d.ok);
+      $("healthText").textContent = d.ok ? `Online · ${Math.round(d.latency_ms)} ms` : "Offline";
+    } catch {
+      pill.classList.remove("up");
+      $("healthText").textContent = "Offline";
+    }
+  }
+
+  // ---------- state updates ----------
+  function record(req, status, body, latency) {
+    const ev = { req, status, body: body || {}, latency, decision: decisionOf(status, body) };
+    st.events.push(ev);
+
+    if (req.type === "SESSION_START" && status === 200 || (req.type === "SESSION_START" && status === 422)) {
+      (req.config?.accounts || []).forEach((a) => { if (!st.accounts.has(a.account_id)) st.accounts.set(a.account_id, a.balance); });
+    }
+    if (typeof ev.body.balance_after === "number" && req.account_id) st.accounts.set(req.account_id, ev.body.balance_after);
+    if (ev.decision === "APPROVE" && req.type === "TRANSFER" && req.rail === "INTERNAL" && st.accounts.has(req.counterparty?.account_id)) {
+      const cp = req.counterparty.account_id;
+      st.accounts.set(cp, st.accounts.get(cp) + req.amount);
+    }
+    (ev.body.actions || []).forEach((a) => { if (a.type === "FREEZE") { st.frozen.add(a.account_id); st.freezes += 1; } });
+    if (MONEY_OUT.has(req.type) && typeof req.amount === "number") {
+      if (ev.decision === "HOLD") st.held += req.amount;
+      if (ev.decision === "DECLINE") st.declined += req.amount;
+      st.lastMoneySeq = req.seq;
+    }
+    st.selected = st.events.length - 1;
+    render();
+  }
+
+  // ---------- rendering ----------
+  function renderKpis() {
+    const c = { APPROVE: 0, HOLD: 0, DECLINE: 0, ACK: 0, ERROR: 0 };
+    st.events.forEach((e) => { c[e.decision] = (c[e.decision] || 0) + 1; });
+    $("kTotal").textContent = st.events.length;
+    const segs = $("kBar").children;
+    ["APPROVE", "HOLD", "DECLINE", "ACK", "ERROR"].forEach((k, i) => { segs[i].style.flexGrow = st.events.length ? c[k] : (k === "ACK" ? 1 : 0); });
+    $("nApprove").textContent = c.APPROVE; $("nHold").textContent = c.HOLD; $("nDecline").textContent = c.DECLINE;
+    $("nAck").textContent = c.ACK; $("nError").textContent = c.ERROR;
+    $("kSession").textContent = $("sessionId").value.trim() || "—";
+
+    let total = 0;
+    const rows = [...st.accounts.entries()].map(([id, bal]) => {
+      total += bal;
+      return `<div class="acct"><span class="id">${esc(id)}</span><span>${st.frozen.has(id) ? '<span class="tag frozen">FROZEN</span> ' : ""}<b class="num">${taka(bal)}</b></span></div>`;
+    });
+    $("kLedger").textContent = taka(total);
+    $("kAccounts").innerHTML = rows.join("") || '<div class="acct"><span class="id">No accounts yet</span></div>';
+    $("kAcctCount").textContent = `${st.accounts.size} account${st.accounts.size === 1 ? "" : "s"}`;
+
+    const lat = st.events.map((e) => e.latency);
+    $("kLatency").innerHTML = lat.length ? `${Math.round(lat.reduce((a, b) => a + b, 0) / lat.length)}<small>ms avg</small>` : "—<small>ms avg</small>";
+    const last = lat.slice(-28);
+    const max = Math.max(1, ...last);
+    $("kSpark").innerHTML = last.map((v, i) => `<span class="${i === last.length - 1 ? "hot" : ""}" style="height:${Math.max(8, (v / max) * 100)}%" title="${v} ms"></span>`).join("");
+
+    $("kStopped").textContent = taka(st.held + st.declined);
+    $("kHeld").textContent = taka(st.held);
+    $("kDeclined").textContent = taka(st.declined);
+    $("kFreezes").textContent = `${st.freezes} freeze${st.freezes === 1 ? "" : "s"}`;
+    const seqs = st.events.map((e) => e.req.seq).filter((s) => Number.isInteger(s));
+    $("headSub").textContent = st.events.length
+      ? `Session ${$("sessionId").value.trim()} · ${seqs.length ? `highest seq ${Math.max(...seqs)}` : "no valid seq yet"}`
+      : "No session yet. Start one from the composer.";
+  }
+
+  function passes(e) {
+    if (st.filter === "MONEY") return MONEY_OUT.has(e.req.type) || MONEY_IN.has(e.req.type);
+    if (st.filter === "FLAGGED") return e.decision === "HOLD" || e.decision === "DECLINE";
+    if (st.filter === "ERROR") return e.decision === "ERROR";
+    return true;
+  }
+  function renderFeed() {
+    const items = st.events.map((e, i) => [e, i]).filter(([e]) => passes(e)).reverse();
+    $("feedSub").textContent = `${items.length} of ${st.events.length} · newest first`;
+    if (!items.length) {
+      $("feed").innerHTML = st.events.length
+        ? '<div class="empty"><b>Nothing here</b>No events match this filter.</div>'
+        : '<div class="empty"><b>No events yet</b>Send a session start from the composer, or run the Night 0 replay.</div>';
+      return;
+    }
+    $("feed").innerHTML = items.map(([e, i]) => {
+      const r = e.req;
+      const meta = e.decision === "ERROR"
+        ? (e.body.error || `HTTP ${e.status}`)
+        : (e.body.reason_codes || []).filter((x) => x !== "NONE").join(", ") || (r.account_id ? r.account_id : `${e.latency} ms`);
+      const amt = typeof r.amount === "number" ? (MONEY_IN.has(r.type) ? "+" : "−") + taka(r.amount) : "";
+      return `<button class="row${i === st.selected ? " sel" : ""}" data-i="${i}" type="button">
+        <span class="seqno">#${esc(r.seq ?? "?")}</span>
+        <span style="min-width:0"><div class="t">${esc(r.type ?? "EVENT")}</div><div class="meta">${esc(meta)}</div></span>
+        <span class="amt num">${amt}</span>
+        <span class="pill p-${e.decision}">${e.decision}</span>
+      </button>`;
+    }).join("");
+  }
+
+  function renderDetail() {
+    const e = st.events[st.selected];
+    if (!e) {
+      $("detail").innerHTML = `<div class="eyebrow">Selected event</div><h3>Nothing selected</h3>
+        <p class="explain" style="margin-top:10px">Each response shows its decision, reason codes, matched rules, the facts the live rules read, and any freeze.</p>`;
+      return;
+    }
+    const r = e.req, b = e.body;
+    const tile = (k, v) => `<div class="tile"><div class="k">${k}</div><div class="v num">${v}</div></div>`;
+    const chips = (arr, cls = "") => (arr && arr.length ? arr.map((x) => `<span class="chip ${cls}">${esc(x)}</span>`).join("") : '<span class="chip">none</span>');
+    const facts = b.facts && Object.keys(b.facts).length
+      ? `<div class="block"><div class="block-h">Facts read by the live rules</div><div class="facts">${Object.entries(b.facts).map(([k, v]) =>
+          `<div class="fact"><span title="${esc(k)}">${esc(k)}</span><span class="${v === null ? "null" : ""}">${esc(JSON.stringify(v))}</span></div>`).join("")}</div></div>` : "";
+    const freeze = (b.actions || []).filter((a) => a.type === "FREEZE");
+    $("detail").innerHTML = `
+      <div class="detail-top">
+        <div><div class="eyebrow">seq #${esc(r.seq ?? "?")} · ${esc(r.type ?? "EVENT")}</div><h3>${e.decision === "ERROR" ? esc(b.error || "HTTP " + e.status) : esc(e.decision)}</h3></div>
+        <span class="pill p-${e.decision}">HTTP ${esc(e.status)}</span>
+      </div>
+      <div class="tiles">
+        ${tile("Amount", typeof r.amount === "number" ? taka(r.amount) : "—")}
+        ${tile("Balance after", typeof b.balance_after === "number" ? taka(b.balance_after) : "—")}
+        ${tile("Latency", `${esc(e.latency)} ms`)}
+      </div>
+      <div class="block"><div class="block-h">Reason codes</div><div class="chips">${chips(b.reason_codes || (b.error ? [b.error] : []), e.decision === "DECLINE" || e.decision === "ERROR" ? "red" : "lime")}</div></div>
+      <div class="block"><div class="block-h">Matched rules</div><div class="chips">${chips(b.matched_rules)}</div></div>
+      ${freeze.length ? `<div class="block"><div class="block-h">Actions</div><div class="chips">${freeze.map((a) => `<span class="chip red">FREEZE ${esc(a.account_id)}</span>`).join("")}</div></div>` : ""}
+      ${facts}
+      ${b.explanation ? `<div class="block"><div class="block-h">Explanation</div><div class="explain">${esc(b.explanation)}</div></div>` : ""}
+      <details class="raw"><summary>Request and response JSON</summary><pre>${esc(JSON.stringify({ request: r, response: b }, null, 2))}</pre></details>`;
+  }
+
+  function render() { renderKpis(); renderFeed(); renderDetail(); }
+
+  function resetConsole() {
+    Object.assign(st, { events: [], selected: null, accounts: new Map(), frozen: new Set(), held: 0, declined: 0, freezes: 0, lastMoneySeq: null });
+    render();
+  }
+
+  // ---------- console actions ----------
+  async function send() {
+    const raw = $("editor").value;
+    let payload;
+    try { payload = JSON.parse(raw); } catch (err) {
+      // Still send it: malformed JSON is a legitimate test (400 MALFORMED_JSON).
+      payload = { type: "MALFORMED", seq: "?" };
+    }
+    $("btnSend").disabled = true;
+    $("hint").textContent = "";
+    try {
+      const res = await decide(payload, raw);
+      if (res.status_code === 0) $("hint").textContent = "Engine unreachable: " + (res.body?.error || "no response");
+      record(payload, res.status_code, res.body, res.latency_ms);
+      if ($("autoSeq").checked && res.status_code !== 0) {
+        $("seqInput").value = String((Number($("seqInput").value) || 1) + 1);
+        loadPreset(activePreset === "SESSION_START" ? "LOGIN" : activePreset);
       }
+    } catch (err) {
+      $("hint").textContent = "Console server error: " + err.message;
+    } finally {
+      $("btnSend").disabled = false;
+    }
+  }
 
-      async function sendPayload(payloadObj) {
-        const target = $('targetUrl').value.trim();
-        const res = await fetch(`/api/proxy/decide?target=${encodeURIComponent(target)}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payloadObj),
-        });
-        const result = await res.json();
-        updateKpis(payloadObj, result.status_code, result.body, result.latency_ms);
-        appendFeedCard(payloadObj, result.status_code, result.body, result.latency_ms);
-        return result;
+  // ---------- replay ----------
+  function strictEqual(a, b) {
+    if (a === null || b === null) return a === b;
+    if (typeof a !== typeof b || Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) return a.length === b.length && a.every((x, i) => strictEqual(x, b[i]));
+    if (typeof a === "object") {
+      const ka = Object.keys(a), kb = Object.keys(b);
+      return ka.length === kb.length && kb.every((k) => k in a && strictEqual(a[k], b[k]));
+    }
+    return a === b;
+  }
+  function compare(actualStatus, actualBody, expStatus, expBody) {
+    const diffs = [];
+    if (actualStatus !== expStatus) diffs.push(`status ${actualStatus} ≠ ${expStatus}`);
+    for (const [k, v] of Object.entries(expBody || {})) {
+      if (k === "explanation") continue;
+      if (!actualBody || !(k in actualBody)) { diffs.push(`${k}: missing`); continue; }
+      if (k === "facts" && v && typeof v === "object") {
+        for (const [fk, fv] of Object.entries(v)) {
+          if (!strictEqual(actualBody.facts?.[fk] ?? null, fv)) diffs.push(`facts.${fk}: ${JSON.stringify(actualBody.facts?.[fk] ?? null)} ≠ ${JSON.stringify(fv)}`);
+        }
+      } else if (!strictEqual(actualBody[k], v)) {
+        diffs.push(`${k}: ${JSON.stringify(actualBody[k])} ≠ ${JSON.stringify(v)}`);
       }
+    }
+    return diffs;
+  }
+  async function runReplay() {
+    const btn = $("btnReplay");
+    btn.disabled = true;
+    const t0 = performance.now();
+    try {
+      const res = await fetch("/api/night0");
+      if (!res.ok) throw new Error("Night 0 file not found");
+      const night = await res.json();
+      const sid = "S-N0-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+      $("rSession").textContent = sid;
+      $("rNight").textContent = night.night || "";
+      const ds = night.deliveries || [];
+      const out = ds.map(() => null);
+      const paint = () => {
+        let pass = 0, fail = 0;
+        $("rBody").innerHTML = ds.map((d, i) => {
+          const o = out[i];
+          const exp = d.status === 200 ? d.body.decision : `${d.status} ${d.body.error}`;
+          const act = !o ? "…" : (o.status === 200 ? (o.body?.decision ?? "?") : `${o.status} ${o.body?.error ?? ""}`);
+          if (o) (o.diffs.length ? fail++ : pass++);
+          return `<tr>
+            <td><span class="wave ${d.wave === "seq" ? "" : "ooo"}">${esc(d.wave)}</span></td>
+            <td class="mono">${esc(d.event.seq)}</td>
+            <td style="font-weight:600">${esc(d.event.type)}</td>
+            <td>${esc(exp)}</td>
+            <td>${esc(act)}${o && o.diffs.length ? `<ul class="diff">${o.diffs.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</td>
+            <td class="num">${o ? esc(o.latency) : ""}</td>
+            <td><span class="res ${!o ? "wait" : o.diffs.length ? "fail" : "pass"}">${!o ? "PENDING" : o.diffs.length ? "FAIL" : "PASS"}</span></td>
+          </tr>`;
+        }).join("");
+        $("rPass").textContent = pass; $("rFail").textContent = fail;
+        $("rScore").textContent = `${pass}/${ds.length}`;
+      };
+      paint();
+      // Consecutive deliveries sharing a non-"seq" wave are sent together, staggered ≤100 ms (Problem Statement §6.2).
+      let i = 0;
+      while (i < ds.length) {
+        let j = i + 1;
+        if (ds[i].wave !== "seq") while (j < ds.length && ds[j].wave === ds[i].wave) j++;
+        await Promise.all(ds.slice(i, j).map(async (d, k) => {
+          await new Promise((r) => setTimeout(r, k * 60));
+          const ev = structuredClone(d.event);
+          ev.session_id = sid;
+          const r = await decide(ev);
+          out[i + k] = { status: r.status_code, body: r.body, latency: r.latency_ms, diffs: compare(r.status_code, r.body, d.status, d.body) };
+          paint();
+        }));
+        i = j;
+      }
+      $("rTime").textContent = `${Math.round(performance.now() - t0).toLocaleString()} ms`;
+    } catch (err) {
+      $("rBody").innerHTML = `<tr><td colspan="7" class="empty" style="border:0"><b>Replay failed</b>${esc(err.message)}</td></tr>`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
 
-      $('btnPing').addEventListener('click', pingHealth);
+  // ---------- wiring ----------
+  function showView(v) {
+    $("viewConsole").hidden = v !== "console";
+    $("viewReplay").hidden = v !== "replay";
+    $("tabConsole").classList.toggle("on", v === "console");
+    $("tabReplay").classList.toggle("on", v === "replay");
+  }
+  $("tabConsole").addEventListener("click", () => showView("console"));
+  $("tabReplay").addEventListener("click", () => showView("replay"));
+  $("healthPill").addEventListener("click", ping);
+  $("targetUrl").addEventListener("change", ping);
+  $("btnSend").addEventListener("click", send);
+  $("btnReplay").addEventListener("click", runReplay);
+  $("btnReset").addEventListener("click", resetConsole);
+  $("btnNewSession").addEventListener("click", () => {
+    $("sessionId").value = randomSession();
+    $("seqInput").value = "1";
+    resetConsole();
+    loadPreset("SESSION_START");
+  });
+  $("btnFormat").addEventListener("click", () => {
+    try { $("editor").value = JSON.stringify(JSON.parse($("editor").value), null, 2); $("hint").textContent = ""; }
+    catch (err) { $("hint").textContent = "Invalid JSON: " + err.message; }
+  });
+  $("seqInput").addEventListener("change", () => loadPreset(activePreset));
+  $("presets").innerHTML = Object.keys(PRESETS).map((k) => `<button class="preset" data-k="${k}" type="button">${PRESET_LABELS[k]}</button>`).join("");
+  $("presets").addEventListener("click", (ev) => { const b = ev.target.closest(".preset"); if (b) loadPreset(b.dataset.k); });
+  $("feed").addEventListener("click", (ev) => { const b = ev.target.closest(".row"); if (b) { st.selected = Number(b.dataset.i); renderFeed(); renderDetail(); } });
+  $("feedFilter").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button"); if (!b) return;
+    st.filter = b.dataset.f;
+    document.querySelectorAll("#feedFilter button").forEach((x) => x.classList.toggle("on", x === b));
+    renderFeed();
+  });
 
-      $('btnNewSessionId').addEventListener('click', () => {
-        $('sessionId').value = `S-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-        $('seqInput').value = '1';
-        const activeChip = document.querySelector('.chip.active');
-        loadPreset(activeChip ? activeChip.dataset.preset : 'SESSION_START');
-      });
-
-      $('presetBar').addEventListener('click', (e) => {
-        const btn = e.target.closest('.chip');
-        if (!btn) return;
-        document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-        btn.classList.add('active');
-        loadPreset(btn.dataset.preset);
-      });
-
-      $('btnFormat').addEventListener('click', () => {
-        try {
-          const parsed = JSON.parse($('jsonEditor').value);
-          $('jsonEditor').value = JSON.stringify(parsed, null, 2);
-        } catch (err) {
-          alert(`Invalid JSON: ${err.message}`);
-        }
-      });
-
-      $('btnSend').addEventListener('click', async () => {
-        let payload;
-        try {
-          payload = JSON.parse($('jsonEditor').value);
-        } catch (err) {
-          alert(`Invalid JSON: ${err.message}`);
-          return;
-        }
-        $('btnSend').disabled = true;
-        try {
-          await sendPayload(payload);
-          if ($('autoSeq').checked) {
-            const nextSeq = (Number($('seqInput').value) || 1) + 1;
-            $('seqInput').value = String(nextSeq);
-            const activeChip = document.querySelector('.chip.active');
-            if (activeChip && activeChip.dataset.preset === 'SESSION_START') {
-              document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
-              const transferChip = document.querySelector('[data-preset="TRANSFER"]');
-              if (transferChip) transferChip.classList.add('active');
-              loadPreset('TRANSFER');
-            } else if (activeChip) {
-              loadPreset(activeChip.dataset.preset);
-            }
-          }
-        } finally {
-          $('btnSend').disabled = false;
-        }
-      });
-
-      $('btnClear').addEventListener('click', () => {
-        state.total = state.approve = state.hold = state.decline = state.ack = state.errors = state.freezes = 0;
-        state.latencies = [];
-        $('kpiTotal').textContent = '0';
-        $('kpiBalance').textContent = '৳ 0';
-        $('kpiBlocked').textContent = '0';
-        $('kpiLatency').textContent = '0 ms';
-        $('kpiLastLatency').textContent = 'Last request: —';
-        $('kpiAccountSub').textContent = 'Waiting for ledger response…';
-        $('frozenBadge').style.display = 'none';
-        $('cntApprove').textContent = '0 APPROVE';
-        $('cntHold').textContent = '0 HOLD';
-        $('cntDecline').textContent = '0 DECLINE';
-        $('feed').innerHTML = '<div class="empty-state">Feed cleared. Ready for new events.</div>';
-      });
-
-      $('btnReplayNight0').addEventListener('click', async () => {
-        if (state.replaying) return;
-        state.replaying = true;
-        $('btnReplayNight0').disabled = true;
-        try {
-          const res = await fetch('/api/night0');
-          if (!res.ok) {
-            alert('Night 0 fixture not found.');
-            return;
-          }
-          const night0 = await res.json();
-          const uniqueSession = `S-N0-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
-          $('sessionId').value = uniqueSession;
-          const deliveries = night0.deliveries || [];
-          for (const item of deliveries) {
-            const ev = structuredClone(item.event);
-            ev.session_id = uniqueSession;
-            await sendPayload(ev);
-            await new Promise((r) => setTimeout(r, 180));
-          }
-        } finally {
-          state.replaying = false;
-          $('btnReplayNight0').disabled = false;
-        }
-      });
-
-      loadPreset('SESSION_START');
-      pingHealth();
-      setInterval(pingHealth, 8000);
-    </script>
-  </body>
+  $("sessionId").value = randomSession();
+  loadPreset("SESSION_START");
+  render();
+  ping();
+  setInterval(ping, 10000);
+})();
+</script>
+</body>
 </html>

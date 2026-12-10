@@ -61,37 +61,34 @@ class Sequencer:
         assert session.condition is not None
 
         compile_task: asyncio.Task[dict[str, Any]] | None = None
-        if event_type == "SESSION_START":
-            compile_task = asyncio.create_task(self.compiler.compile_ruleset(cleaned["config"]["rules"]))
-        elif event_type == "RULES_UPDATE":
-            compile_task = asyncio.create_task(self.compiler.compile_ruleset(cleaned["rules"]))
-
         loop = asyncio.get_running_loop()
         future_to_wait: asyncio.Future[tuple[int, dict[str, Any]]] | None = None
 
         async with session.condition:
             if seq in session.outcomes:
-                if compile_task is not None:
-                    compile_task.cancel()
                 stored_raw, status_code, body = session.outcomes[seq]
                 if not json_equal(raw_payload, stored_raw):
                     raise ValidationError(409, "PAYLOAD_MISMATCH")
                 return status_code, body
 
             if seq in session.pending:
-                if compile_task is not None:
-                    compile_task.cancel()
                 entry = session.pending[seq]
                 if not json_equal(raw_payload, entry.raw_payload):
                     raise ValidationError(409, "PAYLOAD_MISMATCH")
                 future_to_wait = entry.future
             elif seq < session.next_expected_seq or seq in session.skipped_seqs:
-                if compile_task is not None:
-                    compile_task.cancel()
                 raise ValidationError(409, "STALE_SEQ")
             else:
                 my_future: asyncio.Future[tuple[int, dict[str, Any]]] = loop.create_future()
                 session.pending[seq] = PendingEntry(raw_payload=raw_payload, future=my_future)
+                # Compile only for a genuinely new seq, starting now so compilation overlaps
+                # any gap wait. Duplicates never start (or cancel) a compile.
+                if event_type == "SESSION_START":
+                    compile_task = asyncio.create_task(
+                        self.compiler.compile_ruleset(cleaned["config"]["rules"])
+                    )
+                elif event_type == "RULES_UPDATE":
+                    compile_task = asyncio.create_task(self.compiler.compile_ruleset(cleaned["rules"]))
                 session.condition.notify_all()
 
         if future_to_wait is not None:
@@ -106,14 +103,25 @@ class Sequencer:
                 compile_task=compile_task,
                 request_arrival=request_arrival,
             )
-        except Exception as exc:
-            async with session.condition:
-                entry = session.pending.pop(seq, None)
-                session.in_processing.discard(seq)
-                if entry is not None and not entry.future.done():
+        except BaseException as exc:
+            # Includes CancelledError: a slot left in pending/in_processing would block every
+            # later seq of this night forever, so always release it.
+            if compile_task is not None and not compile_task.done():
+                compile_task.cancel()
+            entry = session.pending.pop(seq, None)
+            session.in_processing.discard(seq)
+            if entry is not None and not entry.future.done():
+                if isinstance(exc, Exception):
                     entry.future.set_exception(exc)
-                session.condition.notify_all()
-            raise
+                else:
+                    entry.future.cancel()
+                if not entry.future.cancelled():
+                    entry.future.exception()  # mark retrieved; duplicates still receive it
+            try:
+                async with session.condition:
+                    session.condition.notify_all()
+            finally:
+                raise exc
 
     async def _wait_and_execute(
         self,
@@ -134,7 +142,11 @@ class Sequencer:
                 head = session.next_expected_seq
                 if head in session.pending or head in session.in_processing:
                     # Head seq has arrived or is actively executing (O4): never skip it.
-                    await session.condition.wait()
+                    # Re-check periodically so a lost wake-up can never stall the night.
+                    try:
+                        await asyncio.wait_for(session.condition.wait(), timeout=0.25)
+                    except asyncio.TimeoutError:
+                        pass
                     continue
 
                 now = time.monotonic()

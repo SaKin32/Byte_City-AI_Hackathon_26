@@ -142,7 +142,7 @@ def _require_dict(obj: dict[str, Any], key: str) -> dict[str, Any]:
 
 def _require_timestamp(obj: dict[str, Any], key: str) -> str:
     val = _require_str(obj, key)
-    if not TIMESTAMP_RE.match(val):
+    if not TIMESTAMP_RE.fullmatch(val):  # match() + "$" would accept a trailing "\n"
         raise ValidationError(400, "INVALID_FIELD")
     try:
         datetime.fromisoformat(val)
@@ -157,7 +157,7 @@ def _require_date_or_null(obj: dict[str, Any], key: str) -> str | None:
     val = obj[key]
     if val is None:
         return None
-    if not isinstance(val, str) or not DATE_RE.match(val):
+    if not isinstance(val, str) or not DATE_RE.fullmatch(val):
         raise ValidationError(400, "INVALID_FIELD")
     try:
         date.fromisoformat(val)

@@ -19,9 +19,32 @@ def _strict_eq(a: Any, b: Any) -> bool:
     return type(a) is type(b) and a == b
 
 
+# Rule Language §2 "Event fields": the only event.<path> keywords. Anything else
+# (event.seq, event.ts, event.session_id, event.customer as a whole, ...) counts as missing.
+EVENT_FIELD_KEYWORDS = frozenset(
+    {
+        "event.type", "event.amount", "event.account_id",
+        "event.customer.id", "event.customer.segment", "event.customer.age_band",
+        "event.customer.account_age_days", "event.customer.last_active_days",
+        "event.customer.avg_monthly_out", "event.customer.home_geo",
+        "event.geo", "event.device_id", "event.rail", "event.memo",
+        "event.counterparty.account_id", "event.counterparty.bank",
+        "event.counterparty.name", "event.counterparty.first_seen",
+        "event.agent_id", "event.card_id",
+        "event.merchant.id", "event.merchant.category", "event.merchant.country",
+        "event.entry_mode", "event.biller_category", "event.source", "event.source_country",
+        "event.success", "event.old_device_id", "event.new_device_id", "event.method",
+        "event.beneficiary.account_id", "event.beneficiary.bank", "event.beneficiary.name",
+        "event.ref_seq", "event.verdict",
+    }
+)
+
+
 def _resolve_fact(fact_name: str, event: dict[str, Any], facts: dict[str, Any]) -> Any:
     """Resolve event.<path> or computed fact; return _MISSING if absent, null, or undefined."""
     if fact_name.startswith("event."):
+        if fact_name not in EVENT_FIELD_KEYWORDS:
+            return _MISSING
         cur: Any = event
         for part in fact_name.split(".")[1:]:
             if not isinstance(cur, dict) or part not in cur:
