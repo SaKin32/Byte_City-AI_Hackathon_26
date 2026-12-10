@@ -297,7 +297,9 @@ async def test_e6_unknown_account_and_internal_transfer_and_e10_no_state_change(
         assert store.get_session("S-1") is None
 
         # Valid SESSION_START
-        r_start = await client.post("/decide", json=_make_event("SESSION_START"))
+        start_ev = _make_event("SESSION_START")
+        start_ev["config"]["rules"]["rules"] = []
+        r_start = await client.post("/decide", json=start_ev)
         assert r_start.status_code == 200
 
         # Unknown sender account

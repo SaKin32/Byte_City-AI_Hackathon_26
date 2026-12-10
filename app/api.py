@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -12,8 +13,10 @@ from app.sequencer import Sequencer
 from app.store import InMemoryStore
 from app.validation import ValidationError, parse_raw_body
 
+load_dotenv()
+
 store = InMemoryStore()
-compiler = RuleCompiler()
+compiler = RuleCompiler(cache=store.compiled_rule_cache)
 sequencer = Sequencer(store, compiler=compiler)
 
 app = FastAPI(
