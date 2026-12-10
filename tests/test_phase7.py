@@ -289,6 +289,9 @@ def test_paraphrased_operator_ast_roundtrip(op: str) -> None:
 @pytest.mark.asyncio
 async def test_night0_live_gemini_compilation_if_key_present() -> None:
     """If GEMINI_API_KEY is configured, verify Night 0 rules compile to exact Rule Language 1.7 JSON."""
+    from dotenv import load_dotenv
+
+    load_dotenv()
     api_key = os.getenv("GEMINI_API_KEY", "")
     if not api_key or api_key == "your_gemini_api_key_here":
         pytest.skip("GEMINI_API_KEY not set in environment; skipping live Gemini API test")

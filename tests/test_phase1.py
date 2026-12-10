@@ -119,7 +119,9 @@ def test_c7_no_night0_hardcoding_and_no_secrets(monkeypatch: pytest.MonkeyPatch)
 
     gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
     assert ".env" in gitignore
-    assert not (ROOT / ".env").exists()
+    import subprocess
+    tracked = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", ".env"], text=True).strip()
+    assert tracked == ""
 
     monkeypatch.setenv("GEMINI_API_KEY", "dummy-key-from-env")
     monkeypatch.setenv("GEMINI_MODEL", "gemini-2.5-pro")

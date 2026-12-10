@@ -224,7 +224,7 @@ class RuleCompiler:
     def __init__(
         self,
         cache: dict[str, dict[str, Any]] | None = None,
-        timeout_s: float = 2.5,
+        timeout_s: float = 3.2,
     ) -> None:
         self._cache = cache if cache is not None else {}
         self._inflight: dict[str, asyncio.Task[dict[str, Any]]] = {}
@@ -236,7 +236,7 @@ class RuleCompiler:
 
     @property
     def model(self) -> str:
-        return os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+        return os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
 
     @property
     def fallback_api_key(self) -> str:
@@ -247,6 +247,7 @@ class RuleCompiler:
         return os.getenv("GEMINI_FALLBACK_MODEL", "")
 
     async def _call_gemini(self, api_key: str, model: str, rule_text: str) -> dict[str, Any]:
+        model = model.strip().removeprefix("models/")
         if not api_key or not model:
             raise CompilationError("Missing Gemini API key or model")
         url = (
