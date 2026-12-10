@@ -1,0 +1,1109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Night Watch — Real-Time Fraud Rule Engine</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg-0: #050811;
+        --bg-1: #0b1120;
+        --bg-2: #111a2e;
+        --glass: rgba(15, 23, 42, 0.72);
+        --glass-strong: rgba(15, 23, 42, 0.9);
+        --border: rgba(148, 163, 184, 0.14);
+        --border-bright: rgba(56, 189, 248, 0.35);
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --dim: #64748b;
+        --cyan: #38bdf8;
+        --indigo: #818cf8;
+        --emerald: #34d399;
+        --amber: #fbbf24;
+        --rose: #fb7185;
+        --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+        --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(900px 500px at 10% -10%, rgba(56, 189, 248, 0.12), transparent 60%),
+          radial-gradient(800px 500px at 95% 0%, rgba(129, 140, 248, 0.12), transparent 60%),
+          var(--bg-0);
+        color: var(--text);
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .shell {
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 20px 24px 40px;
+      }
+
+      /* Top Command Bar */
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 20px;
+        background: var(--glass);
+        backdrop-filter: blur(16px);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        margin-bottom: 20px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .brand-icon {
+        width: 40px;
+        height: 40px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.25));
+        border: 1px solid var(--border-bright);
+        display: grid;
+        place-items: center;
+        color: var(--cyan);
+        box-shadow: 0 0 24px rgba(56, 189, 248, 0.18);
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .brand p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .badge-live {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        font-family: var(--font-mono);
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: rgba(52, 211, 153, 0.12);
+        color: var(--emerald);
+        border: 1px solid rgba(52, 211, 153, 0.3);
+      }
+
+      .badge-live.offline {
+        background: rgba(251, 113, 133, 0.12);
+        color: var(--rose);
+        border-color: rgba(251, 113, 133, 0.3);
+      }
+
+      .pulse-dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: currentColor;
+        box-shadow: 0 0 8px currentColor;
+        animation: pulse 1.8s infinite;
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.85); }
+      }
+
+      .target-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .input-group {
+        display: flex;
+        align-items: center;
+        background: rgba(5, 8, 17, 0.75);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 4px 6px 4px 12px;
+        gap: 8px;
+      }
+
+      .input-group label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--dim);
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+
+      .input-group input {
+        background: transparent;
+        border: none;
+        outline: none;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        width: 230px;
+      }
+
+      button {
+        font-family: var(--font-sans);
+        font-weight: 600;
+        font-size: 13px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: rgba(30, 41, 59, 0.65);
+        color: var(--text);
+        padding: 9px 14px;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        transition: all 0.16s ease;
+      }
+
+      button:hover:not(:disabled) {
+        background: rgba(51, 65, 85, 0.85);
+        border-color: rgba(148, 163, 184, 0.35);
+        transform: translateY(-1px);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .btn-primary {
+        background: linear-gradient(135deg, #0284c7, #4f46e5);
+        border-color: rgba(56, 189, 248, 0.45);
+        color: #ffffff;
+        box-shadow: 0 6px 20px rgba(14, 165, 233, 0.25);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        background: linear-gradient(135deg, #0ea5e9, #6366f1);
+        border-color: rgba(56, 189, 248, 0.7);
+      }
+
+      .btn-emerald {
+        background: linear-gradient(135deg, #059669, #0d9488);
+        border-color: rgba(52, 211, 153, 0.45);
+        color: #ffffff;
+        box-shadow: 0 6px 20px rgba(16, 185, 129, 0.22);
+      }
+
+      .btn-emerald:hover:not(:disabled) {
+        background: linear-gradient(135deg, #10b981, #14b8a6);
+      }
+
+      /* KPI Grid */
+      .kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 16px;
+        margin-bottom: 20px;
+      }
+
+      @media (max-width: 1024px) {
+        .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+
+      @media (max-width: 600px) {
+        .kpi-grid { grid-template-columns: 1fr; }
+      }
+
+      .kpi-card {
+        background: var(--glass);
+        backdrop-filter: blur(14px);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 16px 18px;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .kpi-card::after {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.45), transparent);
+      }
+
+      .kpi-label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .kpi-value {
+        margin-top: 8px;
+        font-size: 28px;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        font-family: var(--font-mono);
+      }
+
+      .kpi-sub {
+        margin-top: 8px;
+        font-size: 12px;
+        color: var(--dim);
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .progress-bar {
+        margin-top: 10px;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(15, 23, 42, 0.9);
+        overflow: hidden;
+        display: flex;
+      }
+
+      .seg-approve { background: var(--emerald); }
+      .seg-hold { background: var(--amber); }
+      .seg-decline { background: var(--rose); }
+      .seg-ack { background: var(--cyan); }
+
+      /* Main 2-Column Workspace */
+      .workspace {
+        display: grid;
+        grid-template-columns: 1.05fr 1.2fr;
+        gap: 20px;
+        align-items: start;
+      }
+
+      @media (max-width: 1080px) {
+        .workspace { grid-template-columns: 1fr; }
+      }
+
+      .panel {
+        background: var(--glass);
+        backdrop-filter: blur(16px);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        overflow: hidden;
+      }
+
+      .panel-header {
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        background: rgba(11, 17, 32, 0.55);
+      }
+
+      .panel-title {
+        font-size: 14px;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .panel-body {
+        padding: 18px;
+      }
+
+      /* Session Meta Row */
+      .session-bar {
+        display: grid;
+        grid-template-columns: 1.2fr 0.7fr auto;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .field span {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--muted);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+      }
+
+      .field input {
+        background: rgba(5, 8, 17, 0.8);
+        border: 1px solid var(--border);
+        border-radius: 9px;
+        padding: 8px 11px;
+        color: var(--text);
+        font-family: var(--font-mono);
+        font-size: 13px;
+        outline: none;
+      }
+
+      .field input:focus {
+        border-color: var(--cyan);
+      }
+
+      /* Preset Chips */
+      .presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .chip {
+        padding: 6px 11px;
+        border-radius: 8px;
+        font-size: 12px;
+        font-weight: 600;
+        font-family: var(--font-mono);
+        background: rgba(15, 23, 42, 0.85);
+        border: 1px solid var(--border);
+        color: var(--muted);
+        cursor: pointer;
+        transition: all 0.14s ease;
+      }
+
+      .chip:hover, .chip.active {
+        color: var(--cyan);
+        border-color: var(--border-bright);
+        background: rgba(56, 189, 248, 0.1);
+      }
+
+      /* Code Editor */
+      .json-editor {
+        width: 100%;
+        min-height: 360px;
+        background: #04070f;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 14px;
+        color: #bae6fd;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.55;
+        resize: vertical;
+        outline: none;
+      }
+
+      .json-editor:focus {
+        border-color: var(--border-bright);
+      }
+
+      .editor-actions {
+        margin-top: 12px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .toggle-wrap {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        cursor: pointer;
+      }
+
+      /* Decision Stream */
+      .feed {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        max-height: 560px;
+        overflow-y: auto;
+        padding-right: 4px;
+      }
+
+      .feed::-webkit-scrollbar { width: 6px; }
+      .feed::-webkit-scrollbar-thumb {
+        background: rgba(148, 163, 184, 0.2);
+        border-radius: 999px;
+      }
+
+      .empty-state {
+        text-align: center;
+        padding: 56px 20px;
+        color: var(--dim);
+        font-size: 13px;
+      }
+
+      .event-card {
+        background: rgba(7, 11, 22, 0.88);
+        border: 1px solid var(--border);
+        border-left-width: 4px;
+        border-radius: 12px;
+        padding: 12px 14px;
+        transition: border-color 0.15s ease;
+      }
+
+      .event-card.dec-APPROVE { border-left-color: var(--emerald); }
+      .event-card.dec-HOLD { border-left-color: var(--amber); }
+      .event-card.dec-DECLINE { border-left-color: var(--rose); }
+      .event-card.dec-ACK { border-left-color: var(--cyan); }
+      .event-card.dec-ERROR { border-left-color: var(--rose); background: rgba(251, 113, 133, 0.05); }
+
+      .event-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .event-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .seq-badge {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 7px;
+        border-radius: 6px;
+        background: rgba(148, 163, 184, 0.14);
+        color: var(--text);
+      }
+
+      .type-name {
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #e2e8f0;
+      }
+
+      .pill {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 700;
+        padding: 3px 9px;
+        border-radius: 999px;
+        text-transform: uppercase;
+      }
+
+      .pill-APPROVE { background: rgba(52, 211, 153, 0.15); color: var(--emerald); }
+      .pill-HOLD { background: rgba(251, 191, 36, 0.15); color: var(--amber); }
+      .pill-DECLINE { background: rgba(251, 113, 133, 0.15); color: var(--rose); }
+      .pill-ACK { background: rgba(56, 189, 248, 0.15); color: var(--cyan); }
+      .pill-ERROR { background: rgba(251, 113, 133, 0.2); color: var(--rose); }
+      .pill-FROZEN { background: rgba(251, 113, 133, 0.18); color: #fda4af; border: 1px solid rgba(251, 113, 133, 0.35); }
+
+      .event-meta {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--muted);
+      }
+
+      .reasons {
+        margin-top: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .reason-chip {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        padding: 2px 8px;
+        border-radius: 6px;
+        background: rgba(56, 189, 248, 0.08);
+        border: 1px solid rgba(56, 189, 248, 0.2);
+        color: #bae6fd;
+      }
+
+      details.raw-json {
+        margin-top: 8px;
+      }
+
+      details.raw-json summary {
+        font-size: 11px;
+        color: var(--dim);
+        cursor: pointer;
+        user-select: none;
+      }
+
+      details.raw-json pre {
+        margin: 8px 0 0;
+        padding: 10px;
+        border-radius: 8px;
+        background: #03060c;
+        border: 1px solid var(--border);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: #cbd5e1;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <!-- Top Command Bar -->
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              <path d="m9 12 2 2 4-4" />
+            </svg>
+          </div>
+          <div>
+            <h1>
+              Night Watch
+              <span id="healthBadge" class="badge-live offline">
+                <span class="pulse-dot"></span>
+                <span id="healthText">CHECKING...</span>
+              </span>
+            </h1>
+            <p>Real-Time Fraud Rule Engine · Sequencer, Gemini Compiler &amp; Ledger Telemetry</p>
+          </div>
+        </div>
+
+        <div class="target-controls">
+          <div class="input-group">
+            <label for="targetUrl">Engine</label>
+            <input id="targetUrl" type="text" value="http://127.0.0.1:8000" />
+          </div>
+          <button id="btnPing" type="button">Ping /health</button>
+          <button id="btnReplayNight0" class="btn-emerald" type="button">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="5 3 19 12 5 21 5 3" />
+            </svg>
+            Replay Night 0
+          </button>
+        </div>
+      </header>
+
+      <!-- KPI Strip -->
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">
+            <span>Processed Events</span>
+            <span style="font-family: var(--font-mono); color: var(--cyan)" id="kpiSession">No session</span>
+          </div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+          <div class="progress-bar" id="decisionBar">
+            <div class="seg-approve" style="width: 0%"></div>
+            <div class="seg-hold" style="width: 0%"></div>
+            <div class="seg-decline" style="width: 0%"></div>
+            <div class="seg-ack" style="width: 0%"></div>
+          </div>
+          <div class="kpi-sub">
+            <span style="color: var(--emerald)" id="cntApprove">0 APPROVE</span>
+            <span style="color: var(--amber)" id="cntHold">0 HOLD</span>
+            <span style="color: var(--rose)" id="cntDecline">0 DECLINE</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">
+            <span>Last Observed Balance</span>
+            <span id="frozenBadge" class="pill pill-ACK" style="display: none">FROZEN</span>
+          </div>
+          <div class="kpi-value" id="kpiBalance">৳ 0</div>
+          <div class="kpi-sub" id="kpiAccountSub">Waiting for ledger response…</div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">
+            <span>Risk Actions &amp; Holds</span>
+            <span style="font-family: var(--font-mono); color: var(--amber)">Dhaka SLA</span>
+          </div>
+          <div class="kpi-value" id="kpiBlocked">0</div>
+          <div class="kpi-sub">
+            <span id="kpiFrozenCount">0 freezes</span> ·
+            <span id="kpiErrCount">0 errors</span>
+          </div>
+        </div>
+
+        <div class="kpi-card">
+          <div class="kpi-label">
+            <span>Avg Engine Latency</span>
+            <span style="font-family: var(--font-mono); color: var(--emerald)">&lt; 8000 ms</span>
+          </div>
+          <div class="kpi-value" id="kpiLatency">0 ms</div>
+          <div class="kpi-sub" id="kpiLastLatency">Last request: —</div>
+        </div>
+      </section>
+
+      <!-- Main Workspace -->
+      <main class="workspace">
+        <!-- Left: Event & Rule Studio -->
+        <section class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--cyan)" stroke-width="2">
+                <polyline points="4 17 10 11 4 5" />
+                <line x1="12" y1="19" x2="20" y2="19" />
+              </svg>
+              Event &amp; Rule Studio
+            </div>
+            <button id="btnFormat" type="button" style="padding: 5px 10px; font-size: 12px">Format JSON</button>
+          </div>
+
+          <div class="panel-body">
+            <div class="session-bar">
+              <label class="field">
+                <span>Session ID</span>
+                <input id="sessionId" type="text" value="S-DEMO-01" />
+              </label>
+              <label class="field">
+                <span>Sequence (seq)</span>
+                <input id="seqInput" type="number" min="1" value="1" />
+              </label>
+              <div class="field" style="justify-content: flex-end">
+                <button id="btnNewSessionId" type="button" style="padding: 8px 12px; font-size: 12px">New ID</button>
+              </div>
+            </div>
+
+            <div class="presets" id="presetBar">
+              <button type="button" class="chip active" data-preset="SESSION_START">SESSION_START</button>
+              <button type="button" class="chip" data-preset="SIM_SWAP">SIM_SWAP</button>
+              <button type="button" class="chip" data-preset="TRANSFER">TRANSFER</button>
+              <button type="button" class="chip" data-preset="MFS_CASHOUT">MFS_CASHOUT</button>
+              <button type="button" class="chip" data-preset="BILL_PAY">BILL_PAY</button>
+              <button type="button" class="chip" data-preset="ANALYST_VERDICT">ANALYST_VERDICT</button>
+            </div>
+
+            <textarea id="jsonEditor" class="json-editor" spellcheck="false"></textarea>
+
+            <div class="editor-actions">
+              <label class="toggle-wrap">
+                <input id="autoSeq" type="checkbox" checked />
+                Auto-increment <code style="font-family: var(--font-mono); color: var(--cyan)">seq</code> on send
+              </label>
+              <button id="btnSend" class="btn-primary" type="button">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                  <line x1="22" y1="2" x2="11" y2="13" />
+                  <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                </svg>
+                Send Event (POST /decide)
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Right: Live Decision Stream -->
+        <section class="panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--emerald)" stroke-width="2">
+                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+              </svg>
+              Live Decision Stream
+            </div>
+            <button id="btnClear" type="button" style="padding: 5px 10px; font-size: 12px">Clear Feed</button>
+          </div>
+
+          <div class="panel-body">
+            <div id="feed" class="feed">
+              <div class="empty-state">
+                Send a <strong>SESSION_START</strong> event on the left or click <strong>Replay Night 0</strong> above to watch Night Watch evaluate rules, order sequences, and update ledger balances in real time.
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+
+      const state = {
+        total: 0,
+        approve: 0,
+        hold: 0,
+        decline: 0,
+        ack: 0,
+        errors: 0,
+        freezes: 0,
+        latencies: [],
+        replaying: false,
+      };
+
+      function nowIsoDhaka(offsetMin = 0) {
+        const d = new Date(Date.now() + offsetMin * 60000);
+        const pad = (n) => String(n).padStart(2, '0');
+        // Format in UTC+06:00
+        const dhaka = new Date(d.getTime() + 6 * 3600 * 1000);
+        return `${dhaka.getUTCFullYear()}-${pad(dhaka.getUTCMonth() + 1)}-${pad(dhaka.getUTCDate())}T${pad(dhaka.getUTCHours())}:${pad(dhaka.getUTCMinutes())}:${pad(dhaka.getUTCSeconds())}+06:00`;
+      }
+
+      function buildPreset(type) {
+        const session_id = $('sessionId').value.trim() || 'S-DEMO-01';
+        const seq = Math.max(1, Number($('seqInput').value) || 1);
+        const ts = nowIsoDhaka();
+        const received_at = nowIsoDhaka();
+
+        const baseCustomer = {
+          id: 'C-101',
+          segment: 'SALARIED',
+          age_band: '26-35',
+          account_age_days: 180,
+          last_active_days: 1,
+          avg_monthly_out: 25000,
+          home_geo: 'Dhaka',
+        };
+
+        switch (type) {
+          case 'SESSION_START':
+            return {
+              session_id,
+              seq,
+              type: 'SESSION_START',
+              ts,
+              received_at,
+              config: {
+                night_start: ts,
+                night_end: nowIsoDhaka(360),
+                hold_capacity_per_hour: 5,
+                gap_timeout_ms: 1500,
+                accounts: [{ account_id: 'A-101', customer_id: 'C-101', balance: 80000 }],
+                rules: {
+                  version: 'R-1',
+                  default: { decision: 'APPROVE', reason: 'NONE' },
+                  rules: [
+                    {
+                      id: 'R-ATO-01',
+                      priority: 10,
+                      enabled: true,
+                      text: 'HOLD with reason ACCOUNT_TAKEOVER if sim swap happened in last 60 minutes and amount > 5000',
+                    },
+                    {
+                      id: 'R-HIGH-02',
+                      priority: 20,
+                      enabled: true,
+                      text: 'DECLINE with reason HIGH_VALUE if amount > 50000',
+                    },
+                  ],
+                },
+              },
+            };
+          case 'SIM_SWAP':
+            return {
+              session_id,
+              seq,
+              type: 'SIM_SWAP',
+              ts,
+              received_at,
+              customer: baseCustomer,
+              account_id: 'A-101',
+              carrier: 'Grameenphone',
+            };
+          case 'TRANSFER':
+            return {
+              session_id,
+              seq,
+              type: 'TRANSFER',
+              ts,
+              received_at,
+              customer: baseCustomer,
+              account_id: 'A-101',
+              amount: 18500,
+              counterparty: 'Rakib Traders',
+              channel: 'APP',
+            };
+          case 'MFS_CASHOUT':
+            return {
+              session_id,
+              seq,
+              type: 'MFS_CASHOUT',
+              ts,
+              received_at,
+              customer: baseCustomer,
+              account_id: 'A-101',
+              amount: 12000,
+              agent_id: 'AG-404',
+              geo: 'Chattogram',
+            };
+          case 'BILL_PAY':
+            return {
+              session_id,
+              seq,
+              type: 'BILL_PAY',
+              ts,
+              received_at,
+              customer: baseCustomer,
+              account_id: 'A-101',
+              amount: 2400,
+              biller_category: 'DESCO',
+            };
+          case 'ANALYST_VERDICT':
+            return {
+              session_id,
+              seq,
+              type: 'ANALYST_VERDICT',
+              ts,
+              received_at,
+              target_seq: Math.max(1, seq - 1),
+              verdict: 'CONFIRMED_FRAUD',
+            };
+        }
+      }
+
+      function loadPreset(type) {
+        $('jsonEditor').value = JSON.stringify(buildPreset(type), null, 2);
+      }
+
+      async function pingHealth() {
+        const target = $('targetUrl').value.trim();
+        const badge = $('healthBadge');
+        const text = $('healthText');
+        try {
+          const res = await fetch(`/api/proxy/health?target=${encodeURIComponent(target)}`);
+          const data = await res.json();
+          if (data.ok) {
+            badge.classList.remove('offline');
+            text.textContent = `ONLINE · ${data.latency_ms} ms`;
+          } else {
+            badge.classList.add('offline');
+            text.textContent = `OFFLINE`;
+          }
+        } catch {
+          badge.classList.add('offline');
+          text.textContent = `OFFLINE`;
+        }
+      }
+
+      function updateKpis(reqPayload, statusCode, respBody, latencyMs) {
+        state.total += 1;
+        state.latencies.push(latencyMs);
+
+        const dec = statusCode >= 400 || statusCode === 0 ? 'ERROR' : (respBody.decision || 'ACK');
+        if (dec === 'APPROVE') state.approve += 1;
+        else if (dec === 'HOLD') state.hold += 1;
+        else if (dec === 'DECLINE') state.decline += 1;
+        else if (dec === 'ACK') state.ack += 1;
+        else state.errors += 1;
+
+        if (respBody.frozen) state.freezes += 1;
+
+        $('kpiSession').textContent = reqPayload.session_id || 'Unknown';
+        $('kpiTotal').textContent = String(state.total);
+        $('cntApprove').textContent = `${state.approve} APPROVE`;
+        $('cntHold').textContent = `${state.hold} HOLD`;
+        $('cntDecline').textContent = `${state.decline} DECLINE`;
+
+        const bar = $('decisionBar').children;
+        const t = Math.max(1, state.total);
+        bar[0].style.width = `${(state.approve / t) * 100}%`;
+        bar[1].style.width = `${(state.hold / t) * 100}%`;
+        bar[2].style.width = `${(state.decline / t) * 100}%`;
+        bar[3].style.width = `${(state.ack / t) * 100}%`;
+
+        if (typeof respBody.balance_after === 'number') {
+          $('kpiBalance').textContent = `৳ ${respBody.balance_after.toLocaleString()}`;
+          $('kpiAccountSub').textContent = `Account ${reqPayload.account_id || 'Primary'} · seq #${reqPayload.seq}`;
+        }
+
+        const fb = $('frozenBadge');
+        if (respBody.frozen !== undefined) {
+          fb.style.display = respBody.frozen ? 'inline-flex' : 'none';
+          fb.className = 'pill pill-FROZEN';
+        }
+
+        $('kpiBlocked').textContent = String(state.hold + state.decline);
+        $('kpiFrozenCount').textContent = `${state.freezes} freezes`;
+        $('kpiErrCount').textContent = `${state.errors} errors`;
+
+        const avg = Math.round(state.latencies.reduce((a, b) => a + b, 0) / state.latencies.length);
+        $('kpiLatency').textContent = `${avg} ms`;
+        $('kpiLastLatency').textContent = `Last request: ${latencyMs} ms (HTTP ${statusCode})`;
+      }
+
+      function appendFeedCard(reqPayload, statusCode, respBody, latencyMs) {
+        const feed = $('feed');
+        const empty = feed.querySelector('.empty-state');
+        if (empty) empty.remove();
+
+        const dec = statusCode >= 400 || statusCode === 0 ? 'ERROR' : (respBody.decision || 'ACK');
+        const reasons = Array.isArray(respBody.reason_codes)
+          ? respBody.reason_codes
+          : respBody.error
+            ? [respBody.error]
+            : [];
+
+        const card = document.createElement('div');
+        card.className = `event-card dec-${dec}`;
+        card.innerHTML = `
+          <div class="event-top">
+            <div class="event-left">
+              <span class="seq-badge">#${reqPayload.seq ?? '?'}</span>
+              <span class="type-name">${reqPayload.type ?? 'EVENT'}</span>
+              <span class="pill pill-${dec}">${dec}</span>
+              ${respBody.frozen ? '<span class="pill pill-FROZEN">FROZEN</span>' : ''}
+            </div>
+            <div class="event-meta">
+              <span>HTTP ${statusCode}</span>
+              <span>${latencyMs} ms</span>
+            </div>
+          </div>
+          ${
+            reasons.length
+              ? `<div class="reasons">${reasons.map((r) => `<span class="reason-chip">${r}</span>`).join('')}</div>`
+              : ''
+          }
+          <details class="raw-json">
+            <summary>Inspect Request &amp; Response JSON</summary>
+            <pre>${JSON.stringify({ request: reqPayload, response: respBody }, null, 2)}</pre>
+          </details>
+        `;
+        feed.prepend(card);
+      }
+
+      async function sendPayload(payloadObj) {
+        const target = $('targetUrl').value.trim();
+        const res = await fetch(`/api/proxy/decide?target=${encodeURIComponent(target)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payloadObj),
+        });
+        const result = await res.json();
+        updateKpis(payloadObj, result.status_code, result.body, result.latency_ms);
+        appendFeedCard(payloadObj, result.status_code, result.body, result.latency_ms);
+        return result;
+      }
+
+      $('btnPing').addEventListener('click', pingHealth);
+
+      $('btnNewSessionId').addEventListener('click', () => {
+        $('sessionId').value = `S-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+        $('seqInput').value = '1';
+        const activeChip = document.querySelector('.chip.active');
+        loadPreset(activeChip ? activeChip.dataset.preset : 'SESSION_START');
+      });
+
+      $('presetBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('.chip');
+        if (!btn) return;
+        document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+        btn.classList.add('active');
+        loadPreset(btn.dataset.preset);
+      });
+
+      $('btnFormat').addEventListener('click', () => {
+        try {
+          const parsed = JSON.parse($('jsonEditor').value);
+          $('jsonEditor').value = JSON.stringify(parsed, null, 2);
+        } catch (err) {
+          alert(`Invalid JSON: ${err.message}`);
+        }
+      });
+
+      $('btnSend').addEventListener('click', async () => {
+        let payload;
+        try {
+          payload = JSON.parse($('jsonEditor').value);
+        } catch (err) {
+          alert(`Invalid JSON: ${err.message}`);
+          return;
+        }
+        $('btnSend').disabled = true;
+        try {
+          await sendPayload(payload);
+          if ($('autoSeq').checked) {
+            const nextSeq = (Number($('seqInput').value) || 1) + 1;
+            $('seqInput').value = String(nextSeq);
+            const activeChip = document.querySelector('.chip.active');
+            if (activeChip && activeChip.dataset.preset === 'SESSION_START') {
+              document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
+              const transferChip = document.querySelector('[data-preset="TRANSFER"]');
+              if (transferChip) transferChip.classList.add('active');
+              loadPreset('TRANSFER');
+            } else if (activeChip) {
+              loadPreset(activeChip.dataset.preset);
+            }
+          }
+        } finally {
+          $('btnSend').disabled = false;
+        }
+      });
+
+      $('btnClear').addEventListener('click', () => {
+        state.total = state.approve = state.hold = state.decline = state.ack = state.errors = state.freezes = 0;
+        state.latencies = [];
+        $('kpiTotal').textContent = '0';
+        $('kpiBalance').textContent = '৳ 0';
+        $('kpiBlocked').textContent = '0';
+        $('kpiLatency').textContent = '0 ms';
+        $('kpiLastLatency').textContent = 'Last request: —';
+        $('kpiAccountSub').textContent = 'Waiting for ledger response…';
+        $('frozenBadge').style.display = 'none';
+        $('cntApprove').textContent = '0 APPROVE';
+        $('cntHold').textContent = '0 HOLD';
+        $('cntDecline').textContent = '0 DECLINE';
+        $('feed').innerHTML = '<div class="empty-state">Feed cleared. Ready for new events.</div>';
+      });
+
+      $('btnReplayNight0').addEventListener('click', async () => {
+        if (state.replaying) return;
+        state.replaying = true;
+        $('btnReplayNight0').disabled = true;
+        try {
+          const res = await fetch('/api/night0');
+          if (!res.ok) {
+            alert('Night 0 fixture not found.');
+            return;
+          }
+          const night0 = await res.json();
+          const uniqueSession = `S-N0-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+          $('sessionId').value = uniqueSession;
+          const deliveries = night0.deliveries || [];
+          for (const item of deliveries) {
+            const ev = structuredClone(item.event);
+            ev.session_id = uniqueSession;
+            await sendPayload(ev);
+            await new Promise((r) => setTimeout(r, 180));
+          }
+        } finally {
+          state.replaying = false;
+          $('btnReplayNight0').disabled = false;
+        }
+      });
+
+      loadPreset('SESSION_START');
+      pingHealth();
+      setInterval(pingHealth, 8000);
+    </script>
+  </body>
+</html>
