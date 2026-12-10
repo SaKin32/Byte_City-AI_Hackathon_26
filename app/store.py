@@ -38,6 +38,7 @@ class SessionState:
     gap_timeout_ms: int = 1500
     confirmed_fraud_payees: set[str] = field(default_factory=set)
     history: list[dict[str, Any]] = field(default_factory=list)
+    processed_events_by_seq: dict[int, dict[str, Any]] = field(default_factory=dict)
     active_ruleset: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:

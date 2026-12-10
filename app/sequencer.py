@@ -7,6 +7,7 @@ import time
 from typing import Any, Awaitable, Callable
 
 from app.compiler import CompilationError, RuleCompiler
+from app.ledger import process_event
 from app.store import InMemoryStore, PendingEntry, SessionState
 from app.validation import ValidationError, json_equal, validate_event
 
@@ -16,23 +17,6 @@ EventProcessor = Callable[
     [SessionState, dict[str, Any], dict[str, Any] | None],
     tuple[int, dict[str, Any]],
 ]
-
-
-def _default_processor(
-    session: SessionState,
-    cleaned_event: dict[str, Any],
-    compiled_ruleset: dict[str, Any] | None,
-) -> tuple[int, dict[str, Any]]:
-    """Phase 3 default processor (replaced by full ledger pipeline in Phase 4)."""
-    if cleaned_event["type"] in ("SESSION_START", "RULES_UPDATE") and compiled_ruleset is not None:
-        session.active_ruleset = compiled_ruleset
-    session.history.append(cleaned_event)
-    return 200, {
-        "decision": "ACK",
-        "reason_codes": ["NONE"],
-        "matched_rules": [],
-        "actions": [],
-    }
 
 
 class Sequencer:
@@ -46,7 +30,7 @@ class Sequencer:
     ) -> None:
         self.store = store
         self.compiler = compiler or RuleCompiler()
-        self.processor = processor or _default_processor
+        self.processor = processor or process_event
 
     async def dispatch(self, raw_payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Validate, order, deduplicate, and process a single event."""
